@@ -65,6 +65,19 @@ uvx marimo edit <notebook>.py
 Many notebooks embed the YouTube video they're based on, so you can watch and play at
 the same time.
 
+## Create your own notebook
+
+The notebooks are made with the [`interactive-lesson`](skills/interactive-lesson/SKILL.md)
+agent skill. It turns a video, article, paper, or topic into an interactive marimo
+notebook. To use it, copy the skill into the skills folder of your coding agent, for example:
+
+```bash
+cp -r skills/interactive-lesson ~/.agents/skills/      # generic / OpenCode
+cp -r skills/interactive-lesson ~/.claude/skills/      # Claude Code
+```
+
+Then ask the agent, for example: "Teach me this video interactively: <url>".
+
 ## Credits
 
 Built on the explanations of many wonderful YouTube creators — each notebook credits its
