@@ -1,0 +1,477 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": "db114483a7db3e4d9a3cf78cd9732d29"
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "ede56dae1b56c6c5cb545c32c394dc0b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "7ffda19426fef1cbcca87f386b451c2d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"convolutional-neural-networks-o-or-x-an-explorable-lesson\">Convolutional neural networks: O or X? An explorable lesson</h1></span><iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/HGwBXDKFk9I\" title=\"StatQuest Neural Networks Part 8: Image Classification with CNNs\" frameborder=\"0\" allowfullscreen></iframe><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Based on <strong>StatQuest: Neural Networks Part 8: Image Classification with Convolutional Neural Networks (CNNs)</strong> by Josh Starmer\n(<a href=\"https://youtu.be/HGwBXDKFk9I\" rel=\"noopener noreferrer\" target=\"_blank\">youtu.be/HGwBXDKFk9I</a>).</span>\n<span class=\"paragraph\">StatSquatch plays tic-tac-toe, and the computer must decide if StatSquatch drew an <strong>O</strong> or an <strong>X</strong>.\nEach drawing is a 6 \u00d7 6 image of pixels: 0 = white, 1 = black.\nA CNN does three things: <strong>filter</strong> (convolution) \u2192 <strong>ReLU</strong> \u2192 <strong>max pooling</strong>, and then sends a few numbers into a normal neural network.</span>\n<span class=\"paragraph\">Series: previous <code>04_softmax_and_cross_entropy.py</code> (softmax turns the final scores into probabilities), next <code>06_rnn_and_lstm.py</code>.</span>\n<span class=\"paragraph\"><strong>Color language used throughout:</strong> <span style=\"color:#222\"><strong>black = pixel 1</strong></span> \u00b7\n<span style=\"color:#e4572e\"><strong>red = the current 3 \u00d7 3 window / the key value</strong></span> \u00b7\n<span style=\"color:#F18F01\"><strong>orange = positive value</strong></span> \u00b7\n<span style=\"color:#2E86AB\"><strong>blue = negative value</strong></span> \u00b7\n<span style=\"color:#6c5b7b\"><strong>purple = letter O</strong></span> \u00b7\n<span style=\"color:#2a9d8f\"><strong>green = letter X</strong></span></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "071740eb479e6e1bf3ab9fa135bdc73b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "2820091ea0800d8ff5b3add1a6165eb1",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-why-not-a-normal-neural-network\">1. Why not a normal neural network?</h2>\n<span class=\"paragraph\">A 6 \u00d7 6 image can go into a normal neural network: put the 36 pixels into one column of 36 input nodes.\nEach hidden node then needs <strong>36 weights</strong>, and each extra hidden node needs 36 more.\nFor a 100 \u00d7 100 image, each hidden node needs <strong>10 000 weights</strong>. The method does not scale.</span>\n<span class=\"paragraph\">Two more problems:</span>\n<ul>\n<li>It is not clear that the network still works when the image <strong>shifts by one pixel</strong>.</li>\n<li>Neighbouring pixels are <strong>correlated</strong> (a brown pixel is usually near other brown pixels). A column of inputs ignores who is next to whom.</li>\n</ul>\n<span class=\"paragraph\">A CNN (1) reduces the number of input nodes, (2) tolerates small shifts, and (3) uses the correlation between neighbouring pixels.\nMove the slider to see how fast the number of weights grows.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "2d631ee6333dd1d2ab2686905f146a85",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: space-between;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='lEQa-0' random-id='2989c806-8144-af71-f8f4-7f5172fec332'><marimo-slider data-initial-value='100' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eimage side (pixels)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='6' data-stop='200' data-step='2' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='lEQa-1' random-id='dc86ad77-4c6b-48f5-23f8-fac4ab8cae8e'><marimo-slider data-initial-value='8' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ehidden nodes&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='1' data-stop='64' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": "5121e69d0440d8fe3000e56acfe9fbee",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: space-between;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;10,000&quot;' data-label='&quot;input nodes&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;80,000&quot;' data-label='&quot;weights into the first hidden layer&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;9 + 1&quot;' data-label='&quot;weights in one 3 \u00d7 3 filter (+ bias), any image size&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": "0703b54a43ff45e82a4f770fe6bc13f5",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"2-draw-the-letter\">2. Draw the letter</h2>\n<span class=\"paragraph\">Click (or click and drag) to toggle pixels. The presets give the video's <strong>O</strong>, <strong>X</strong> and the <strong>X shifted one pixel to the right</strong>.\nEverything below in this notebook uses this image.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "8181c38455885ed80abe52bfb3dbf9f3",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": "788fe04a3a948e223aba4a1bd0d331ae",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "4a7a5522dee79c79a9295c349d06a1c9",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": "a4e4e8eb152f6667b850dcebfe3e1009",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"3-the-filter-and-the-feature-map\">3. The filter and the feature map</h2>\n<span class=\"paragraph\">A <strong>filter</strong> (also called a <strong>kernel</strong>) is a small square, commonly 3 \u00d7 3 pixels.\nBack propagation sets its values; training starts from random values.</span>\n<span class=\"paragraph\">To apply the filter, put it on the image, multiply each pair of overlapping pixels, and add the products.\nThis sum of products is a <strong>dot product</strong>. We say the filter is <strong>convolved</strong> with the input. Then add a <strong>bias</strong> <marimo-tex class=\"arithmatex\">||(b||)</marimo-tex>:</span>\n<marimo-tex class=\"arithmatex\">||[\\text{feature map}_{i,j} = \\sum_{u=0}^{2}\\sum_{v=0}^{2} \\text{image}_{i+u,\\,j+v}\\cdot \\text{filter}_{u,v} + b||]</marimo-tex><span class=\"paragraph\">The filter moves one pixel at a time (stride 1), so a 6 \u00d7 6 image gives a 4 \u00d7 4 feature map.\nEach cell of the feature map comes from a group of neighbouring pixels. This is how the CNN uses the correlation between neighbouring pixels.</span>\n<span class=\"paragraph\">In the video, the first dot product for the letter O is <strong>3</strong>: the upper-left corner of the O matches the filter exactly.\nThe filter is a diagonal line from bottom-left to top-right, and the bias is <marimo-tex class=\"arithmatex\">||(-2||)</marimo-tex> (reconstructed, see section 4).\nEdit the filter weights and the bias here. The stepper below uses them.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "emfo",
+      "code_hash": "acd70f91c538ad9f29be2242146d6c0d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Filter weights</strong> (row by row)</span></span><div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='emfo-9' random-id='7c7c932f-f1aa-0b2a-a434-882b6e928600'><marimo-number data-initial-value='0.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element><marimo-ui-element object-id='emfo-10' random-id='22076b29-b376-f4a0-127f-7a856c990831'><marimo-number data-initial-value='0.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element><marimo-ui-element object-id='emfo-11' random-id='37c4c8eb-93ae-31a9-46de-2073ca0072fb'><marimo-number data-initial-value='1.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element></div><div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='emfo-12' random-id='f35052da-d1b3-62f8-b253-1290fcc501e3'><marimo-number data-initial-value='0.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element><marimo-ui-element object-id='emfo-13' random-id='51cc7be6-eb52-a60d-f3ed-ef8d9cbff176'><marimo-number data-initial-value='1.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element><marimo-ui-element object-id='emfo-14' random-id='566bddea-4596-b40c-7f35-5f08a8522164'><marimo-number data-initial-value='0.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element></div><div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='emfo-15' random-id='c25ac64c-0d74-f1c2-7a8c-2a551fbf1142'><marimo-number data-initial-value='1.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element><marimo-ui-element object-id='emfo-16' random-id='c7e1950a-84dc-327f-1501-b055dfdd8126'><marimo-number data-initial-value='0.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element><marimo-ui-element object-id='emfo-17' random-id='bd51072a-b3a9-aa33-2907-785e29203c59'><marimo-number data-initial-value='0.0' data-label='null' data-start='-3' data-stop='3' data-step='0.5' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element></div><marimo-ui-element object-id='emfo-19' random-id='ee36c7e0-d16c-4bd9-b249-c5bdf5b4d7ea'><marimo-slider data-initial-value='-2.0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ebias b&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='-4' data-stop='2' data-step='0.5' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Hstk",
+      "code_hash": "3e8cf86abea9305cf49ff032aa57f82c",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nWHF",
+      "code_hash": "4ed1509b349d4fb8ac6d996d37d64910",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "iLit",
+      "code_hash": "c9ca0f5c31dfe61bf18a7b44b3a16c16",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "ZHCJ",
+      "code_hash": "1316c569d088a324e911be329a89f9fa",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eWith the &#92;u003cstrong&#92;u003eO&#92;u003c/strong&#92;u003e, step once. The window in the upper-left corner matches the filter on all three pixels: dot product 3, plus bias \u22122 gives &#92;u003cstrong&#92;u003e1&#92;u003c/strong&#92;u003e, the highest value possible.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003ePress &#92;u003cstrong&#92;u003efill all&#92;u003c/strong&#92;u003e. Only two cells are positive: the upper-left and the lower-right corner of the O, where its edge runs in the same diagonal direction as the filter.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eChange the bias to 0. Many more cells become positive, and the feature map no longer picks out only the exact matches.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eMirror the filter (put the 1s on the other diagonal). Which corners of the O light up now?&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ROlb",
+      "code_hash": "bb917e6d4036a036fc0026a19baccf10",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"4-relu-max-pooling-and-the-small-neural-network\">4. ReLU, max pooling, and the small neural network</h2>\n<ul>\n<li><strong>ReLU</strong> sets every negative value to 0 and keeps every positive value: <marimo-tex class=\"arithmatex\">||(\\text{ReLU}(x) = \\max(0, x)||)</marimo-tex>.</li>\n<li><strong>Max pooling</strong> applies another filter, here 2 \u00d7 2, that <strong>selects the maximum value</strong> in its region. It moves so that it does not overlap itself (stride 2). The 4 \u00d7 4 map becomes 2 \u00d7 2.\n  Max pooling keeps the spot where the filter did the <strong>best job matching the input image</strong>. With <strong>average (mean) pooling</strong>, the filter takes the mean of the region instead.</li>\n<li><strong>Flatten</strong>: the 2 \u00d7 2 pooled layer becomes a column of <strong>4 input nodes</strong>. The 36 pixels are compressed to 4 inputs.</li>\n<li>The inputs go into a normal neural network: one hidden node with ReLU, and two outputs, one for O and one for X.</li>\n</ul>\n<marimo-tex class=\"arithmatex\">||[h = \\text{ReLU}\\Big(\\sum_{k=1}^{4} w_k\\, x_k + b_h\\Big), \\qquad \\text{output}_O = w_O\\, h + b_O, \\qquad \\text{output}_X = w_X\\, h + b_X||]</marimo-tex><span class=\"paragraph\"><strong>Reconstructed values.</strong> The video shows the filter and the weights only on screen. The transcript gives: first dot product 3 for the O, two nonzero cells after ReLU for the O,\nhidden-node input <strong>0.34</strong> for the O, outputs (O, X) = <strong>(1, 0)</strong> for the O and <strong>(0, 1)</strong> for the X, and <strong>(\u22120.2, 1.23)</strong> for the shifted X.\nThe filter (diagonal of 1s, bias \u22122) reproduces the first three facts exactly.\nThe weights <marimo-tex class=\"arithmatex\">||(w = (0.39, 0.05, 0.05, -0.048)||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_h = 0||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_O = 4.17||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_O = -0.42||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_X = -4.17||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_X = 1.42||)</marimo-tex> give all output values except one:\nthe shifted X gives 1.20 instead of 1.23. With one hidden node, the outputs for O and X are both straight lines in <marimo-tex class=\"arithmatex\">||(h||)</marimo-tex>, and no straight lines go through all six rounded values of the video.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "qnkX",
+      "code_hash": "e301c9a35a6231a0dab6b56be18261aa",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='qnkX-0' random-id='0767f6a1-8137-c2cf-b180-659ce0e0f787'><marimo-radio data-initial-value='&quot;max&quot;' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003epooling&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-options='&#91;&quot;max&quot;,&quot;average&quot;&#93;' data-inline='true' data-disabled='false'></marimo-radio></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TqIu",
+      "code_hash": "dd78911f8d9373dded15dbf80c999e80",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Vxnm",
+      "code_hash": "60e9b54d2b22adb716ad5727f1838b15",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "application/vnd.vegalite.v6+json": "{\n  \"$schema\": \"https://vega.github.io/schema/vega-lite/v6.4.1.json\",\n  \"config\": {\n    \"view\": {\n      \"continuousHeight\": 300,\n      \"continuousWidth\": 300\n    }\n  },\n  \"datasets\": {\n    \"data-021e49fee2cea9ef49979c769daa5d77\": [\n      {\n        \"col\": 0,\n        \"row\": 0,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 0,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 0,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 0,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 2,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 2,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 2,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 2,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 3,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 3,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 3,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 3,\n        \"v\": 1.0\n      }\n    ],\n    \"data-6dd2e1f280cf74587ec1ca98fd4b5ed8\": [\n      {\n        \"col\": 0,\n        \"row\": 0,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 0,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 1,\n        \"v\": 1.0\n      }\n    ],\n    \"data-7af55beb0bbf728fbf30eb0c5efa58af\": [\n      {\n        \"col\": 0,\n        \"row\": 0,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 0,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 0,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 0,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 4,\n        \"row\": 0,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 5,\n        \"row\": 0,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 1,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 4,\n        \"row\": 1,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 5,\n        \"row\": 1,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 2,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 2,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 2,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 2,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 4,\n        \"row\": 2,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 5,\n        \"row\": 2,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 3,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 3,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 3,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 3,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 4,\n        \"row\": 3,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 5,\n        \"row\": 3,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 4,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 4,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 4,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 4,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 4,\n        \"row\": 4,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 5,\n        \"row\": 4,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 5,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 5,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 5,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 5,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 4,\n        \"row\": 5,\n        \"v\": 0.0\n      },\n      {\n        \"col\": 5,\n        \"row\": 5,\n        \"v\": 0.0\n      }\n    ],\n    \"data-c9dc92ea55a009f64202f6fc568b9d08\": [\n      {\n        \"col\": 0,\n        \"row\": 0,\n        \"v\": 1.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 0,\n        \"v\": -1.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 0,\n        \"v\": -2.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 0,\n        \"v\": -1.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 1,\n        \"v\": -1.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 1,\n        \"v\": -2.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 1,\n        \"v\": -1.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 1,\n        \"v\": -2.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 2,\n        \"v\": -2.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 2,\n        \"v\": -1.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 2,\n        \"v\": -2.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 2,\n        \"v\": -1.0\n      },\n      {\n        \"col\": 0,\n        \"row\": 3,\n        \"v\": -1.0\n      },\n      {\n        \"col\": 1,\n        \"row\": 3,\n        \"v\": -2.0\n      },\n      {\n        \"col\": 2,\n        \"row\": 3,\n        \"v\": -1.0\n      },\n      {\n        \"col\": 3,\n        \"row\": 3,\n        \"v\": 1.0\n      }\n    ]\n  },\n  \"hconcat\": [\n    {\n      \"data\": {\n        \"name\": \"data-7af55beb0bbf728fbf30eb0c5efa58af\"\n      },\n      \"height\": 184,\n      \"layer\": [\n        {\n          \"encoding\": {\n            \"color\": {\n              \"field\": \"v\",\n              \"legend\": null,\n              \"scale\": {\n                \"domain\": [\n                  0,\n                  1\n                ],\n                \"range\": [\n                  \"#f3f3f3\",\n                  \"#222\"\n                ]\n              },\n              \"type\": \"quantitative\"\n            },\n            \"x\": {\n              \"axis\": null,\n              \"field\": \"col\",\n              \"type\": \"ordinal\"\n            },\n            \"y\": {\n              \"axis\": null,\n              \"field\": \"row\",\n              \"type\": \"ordinal\"\n            }\n          },\n          \"mark\": {\n            \"stroke\": \"#999\",\n            \"type\": \"rect\"\n          },\n          \"title\": \"image\"\n        },\n        {\n          \"encoding\": {\n            \"text\": {\n              \"field\": \"v\",\n              \"format\": \".2~f\",\n              \"type\": \"quantitative\"\n            },\n            \"x\": {\n              \"axis\": null,\n              \"field\": \"col\",\n              \"type\": \"ordinal\"\n            },\n            \"y\": {\n              \"axis\": null,\n              \"field\": \"row\",\n              \"type\": \"ordinal\"\n            }\n          },\n          \"mark\": {\n            \"fontSize\": 13,\n            \"type\": \"text\"\n          },\n          \"title\": \"image\"\n        }\n      ],\n      \"width\": 184\n    },\n    {\n      \"data\": {\n        \"name\": \"data-c9dc92ea55a009f64202f6fc568b9d08\"\n      },\n      \"height\": 136,\n      \"layer\": [\n        {\n          \"encoding\": {\n            \"color\": {\n              \"field\": \"v\",\n              \"legend\": null,\n              \"scale\": {\n                \"domain\": [\n                  -3,\n                  0,\n                  3\n                ],\n                \"range\": [\n                  \"#2E86AB\",\n                  \"#f3f3f3\",\n                  \"#F18F01\"\n                ]\n              },\n              \"type\": \"quantitative\"\n            },\n            \"x\": {\n              \"axis\": null,\n              \"field\": \"col\",\n              \"type\": \"ordinal\"\n            },\n            \"y\": {\n              \"axis\": null,\n              \"field\": \"row\",\n              \"type\": \"ordinal\"\n            }\n          },\n          \"mark\": {\n            \"stroke\": \"#999\",\n            \"type\": \"rect\"\n          },\n          \"title\": \"feature map\"\n        },\n        {\n          \"encoding\": {\n            \"text\": {\n              \"field\": \"v\",\n              \"format\": \".2~f\",\n              \"type\": \"quantitative\"\n            },\n            \"x\": {\n              \"axis\": null,\n              \"field\": \"col\",\n              \"type\": \"ordinal\"\n            },\n            \"y\": {\n              \"axis\": null,\n              \"field\": \"row\",\n              \"type\": \"ordinal\"\n            }\n          },\n          \"mark\": {\n            \"fontSize\": 13,\n            \"type\": \"text\"\n          },\n          \"title\": \"feature map\"\n        }\n      ],\n      \"width\": 136\n    },\n    {\n      \"data\": {\n        \"name\": \"data-021e49fee2cea9ef49979c769daa5d77\"\n      },\n      \"height\": 136,\n      \"layer\": [\n        {\n          \"encoding\": {\n            \"color\": {\n              \"field\": \"v\",\n              \"legend\": null,\n              \"scale\": {\n                \"domain\": [\n                  -3,\n                  0,\n                  3\n                ],\n                \"range\": [\n                  \"#2E86AB\",\n                  \"#f3f3f3\",\n                  \"#F18F01\"\n                ]\n              },\n              \"type\": \"quantitative\"\n            },\n            \"x\": {\n              \"axis\": null,\n              \"field\": \"col\",\n              \"type\": \"ordinal\"\n            },\n            \"y\": {\n              \"axis\": null,\n              \"field\": \"row\",\n              \"type\": \"ordinal\"\n            }\n          },\n          \"mark\": {\n            \"stroke\": \"#999\",\n            \"type\": \"rect\"\n          },\n          \"title\": \"after ReLU\"\n        },\n        {\n          \"encoding\": {\n            \"text\": {\n              \"field\": \"v\",\n              \"format\": \".2~f\",\n              \"type\": \"quantitative\"\n            },\n            \"x\": {\n              \"axis\": null,\n              \"field\": \"col\",\n              \"type\": \"ordinal\"\n            },\n            \"y\": {\n              \"axis\": null,\n              \"field\": \"row\",\n              \"type\": \"ordinal\"\n            }\n          },\n          \"mark\": {\n            \"fontSize\": 13,\n            \"type\": \"text\"\n          },\n          \"title\": \"after ReLU\"\n        }\n      ],\n      \"width\": 136\n    },\n    {\n      \"data\": {\n        \"name\": \"data-6dd2e1f280cf74587ec1ca98fd4b5ed8\"\n      },\n      \"height\": 88,\n      \"layer\": [\n        {\n          \"encoding\": {\n            \"color\": {\n              \"field\": \"v\",\n              \"legend\": null,\n              \"scale\": {\n                \"domain\": [\n                  -3,\n                  0,\n                  3\n                ],\n                \"range\": [\n                  \"#2E86AB\",\n                  \"#f3f3f3\",\n                  \"#F18F01\"\n                ]\n              },\n              \"type\": \"quantitative\"\n            },\n            \"x\": {\n              \"axis\": null,\n              \"field\": \"col\",\n              \"type\": \"ordinal\"\n            },\n            \"y\": {\n              \"axis\": null,\n              \"field\": \"row\",\n              \"type\": \"ordinal\"\n            }\n          },\n          \"mark\": {\n            \"stroke\": \"#999\",\n            \"type\": \"rect\"\n          },\n          \"title\": \"after pooling\"\n        },\n        {\n          \"encoding\": {\n            \"text\": {\n              \"field\": \"v\",\n              \"format\": \".2~f\",\n              \"type\": \"quantitative\"\n            },\n            \"x\": {\n              \"axis\": null,\n              \"field\": \"col\",\n              \"type\": \"ordinal\"\n            },\n            \"y\": {\n              \"axis\": null,\n              \"field\": \"row\",\n              \"type\": \"ordinal\"\n            }\n          },\n          \"mark\": {\n            \"fontSize\": 13,\n            \"type\": \"text\"\n          },\n          \"title\": \"after pooling\"\n        }\n      ],\n      \"width\": 88\n    }\n  ],\n  \"usermeta\": {\n    \"embedOptions\": {}\n  }\n}"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "DnEU",
+      "code_hash": "70d30102f048b1c36a58cd28cc899c60",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Input nodes</strong> <marimo-tex class=\"arithmatex\">||(x||)</marimo-tex> = (1.00, 0.00, 0.00, 1.00) \u2192 hidden-node input (x-axis coordinate) <marimo-tex class=\"arithmatex\">||(= 0.34||)</marimo-tex> \u2192 ReLU \u2192 <marimo-tex class=\"arithmatex\">||(h = 0.34||)</marimo-tex></span></span><div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;1.01&quot;' data-label='&quot;output for O&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;-0.01&quot;' data-label='&quot;output for X&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><span style='font-size:1.6em;color:#6c5b7b'>CNN says: <strong>O</strong></span></span></span></div></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ulZA",
+      "code_hash": "085c8504f1013f25e1dc9cb8d6d2d264",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eLoad &#92;u003cstrong&#92;u003eO&#92;u003c/strong&#92;u003e: the input nodes are (1, 0, 0, 1), the hidden-node input is 0.34, and the outputs are 1 for O and 0 for X.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eLoad &#92;u003cstrong&#92;u003eX&#92;u003c/strong&#92;u003e: the input nodes are (0, 1, 1, 0) and the outputs flip to 0 and 1.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSwitch to &#92;u003cstrong&#92;u003eaverage&#92;u003c/strong&#92;u003e pooling. The values get smaller, because the zeros in each region pull the mean down.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eDraw a half O or an O with one missing pixel. How much damage does the CNN tolerate?&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ecfG",
+      "code_hash": "639c3b8744bbc51a0944299f6335005f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"5-shift-the-x-by-one-pixel-predict-then-reveal\">5. Shift the X by one pixel: predict, then reveal</h2>\n<span class=\"paragraph\">The filter, the pooling and the network stay the same. Only the image moves one pixel to the right.\nBefore you look: what does the CNN output for the shifted X?</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Pvdt",
+      "code_hash": "44ad5ec3d150639f14ffd87be1cf8755",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='Pvdt-0' random-id='2c61a6a8-cb52-ffeb-0c8e-b9f5a50463a9'><marimo-dropdown data-initial-value='&#91;&#93;' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eyour prediction&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-options='&#91;&quot;O wins: the shift breaks the network&quot;,&quot;X still wins&quot;,&quot;a tie: both outputs about 0.5&quot;&#93;' data-allow-select-none='true' data-searchable='false' data-full-width='false' data-disabled='false'></marimo-dropdown></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ZBYS",
+      "code_hash": "d080876f4e66b5bc5b584c78b6b03afe",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Choose a prediction to see the answer.</em></span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aLJB",
+      "code_hash": "3cc74b636e6011d6fa530babe7ec10ff",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">To read the outputs more easily, run them through <strong>softmax</strong> (see <code>04_softmax_and_cross_entropy.py</code>) or <strong>argmax</strong>.\nFor the shifted X, softmax gives:</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nHfw",
+      "code_hash": "a5de600c4b23d67b096199df8abd8413",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;0.20&quot;' data-label='&quot;softmax p(O)&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;0.80&quot;' data-label='&quot;softmax p(X)&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "xXTn",
+      "code_hash": "13a1bd2afa30ffa11bb2ae4e60f8e15b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"6-extra-train-a-tiny-cnn-from-scratch\">6. Extra: train a tiny CNN from scratch</h2>\n<span class=\"paragraph\">The video starts from finished values. Here, back propagation finds them.\nThe training images are O and X letters, shifted at random by \u22121, 0 or +1 pixel in each direction, with some pixels flipped as noise.</span>\n<span class=\"paragraph\">The model is the video's design with two small changes: <strong>two</strong> 3 \u00d7 3 filters (each with a bias), ReLU, 2 \u00d7 2 max pooling \u2192 8 input nodes \u2192 2 outputs with softmax and cross-entropy.\nDuring back propagation, max pooling sends the gradient only to the cell that had the maximum value.\nAll math is numpy, about 25 lines.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "AjVT",
+      "code_hash": "206be1dba6a2c4f0c9c0cf05d3eb5184",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='AjVT-0' random-id='b96aa8c7-5469-fd05-0573-311ebc6ab932'><marimo-slider data-initial-value='0.05' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003enoise: chance to flip a pixel&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0.0' data-stop='0.15' data-step='0.01' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='AjVT-1' random-id='8f491964-749a-4967-6322-02e7618dfd81'><marimo-slider data-initial-value='300' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003etraining steps&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='50' data-stop='600' data-step='50' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='AjVT-2' random-id='ac895c99-4b5a-3161-8162-0064d1a01d6f'><marimo-button data-initial-value='0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003etrain the CNN&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;neutral&quot;' data-disabled='false' data-full-width='false'></marimo-button></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "pHFh",
+      "code_hash": "a03deb86f938abf01b9b62bab02ea9f2",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "NCOB",
+      "code_hash": "5cfcb458d88014078039a19e2d8e1a8d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Press <strong>train the CNN</strong> (takes about one second).</em></span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aqbW",
+      "code_hash": "f9dbc3d600bb25f7d5091c3601f8d4ed",
+      "outputs": [
+        {
+          "type": "error",
+          "ename": "ancestor-stopped",
+          "evalue": "This cell wasn't run because an ancestor was stopped with `mo.stop`: ",
+          "traceback": [],
+          "code": "_h = pd.DataFrame(train_hist)\n_loss = (\n    alt.Chart(_h)\n    .mark_line(color=COLORS[\"red\"])\n    .encode(x=\"step:Q\", y=\"loss:Q\")\n    .properties(width=280, height=180, title=\"cross-entropy loss\")\n)\n_acc = (\n    alt.Chart(_h)\n    .mark_line(color=COLORS[\"X\"])\n    .encode(x=\"step:Q\", y=alt.Y(\"test accuracy:Q\", scale=alt.Scale(domain=[0, 1])))\n    .properties(\n        width=280, height=180, title=\"accuracy on new shifted, noisy images\"\n    )\n)\n_fdf = pd.DataFrame(\n    [\n        {\n            \"filter\": f\"filter {k + 1}\",\n            \"row\": r,\n            \"col\": c,\n            \"w\": float(trained_params[\"F\"][k, r * 3 + c]),\n        }\n        for k in range(trained_params[\"F\"].shape[0])\n        for r in range(3)\n        for c in range(3)\n    ]\n)\n_m = float(np.abs(_fdf[\"w\"]).max())\n_fchart = (\n    alt.Chart(_fdf)\n    .mark_rect(stroke=\"#999\")\n    .encode(\n        x=alt.X(\"col:O\", axis=None),\n        y=alt.Y(\"row:O\", axis=None),\n        color=alt.Color(\n            \"w:Q\",\n            scale=alt.Scale(\n                domain=[-_m, 0, _m], range=[COLORS[\"neg\"], \"#f3f3f3\", COLORS[\"pos\"]]\n            ),\n            legend=None,\n        ),\n        column=alt.Column(\"filter:N\", title=None),\n    )\n    .properties(width=90, height=90)\n)\n_p = forward(trained_params, image[None])[\"p\"][0]\nmo.vstack(\n    [\n        alt.hconcat(_loss, _acc),\n        mo.md(\n            \"**Learned filters** (orange = positive weight, blue = negative weight)\"\n        ),\n        _fchart,\n        mo.md(\n            f\"Your painted image \u2192 trained CNN: p(O) = **{_p[0]:.2f}**, p(X) = **{_p[1]:.2f}**. \"\n            f\"Final test accuracy: **{train_hist[-1]['test accuracy']:.0%}**.\"\n        ),\n    ]\n)"
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TRpd",
+      "code_hash": "051d81c8a542d2849affa4aba68fb031",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eTrain with the default settings, then look at the learned filters. Do they look like diagonal strokes, like the video&#x27;s filter?&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003ePaint different images in section 2: the trained CNN&#x27;s probabilities update.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSet the noise to 0.15 and train again. The accuracy drops, but the CNN still beats a coin flip by far.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TXez",
+      "code_hash": "9d4612c2c3f564e3530ab888d75a34de",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"7-quiz\">7. Quiz</h2></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "dNNg",
+      "code_hash": "c6ec56bec723779e822ce22978a46b73",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='dNNg-16' random-id='b50713b9-f852-c261-b1a2-da52187a3d4d'><marimo-dict data-initial-value='{&quot;q1&quot;:&#91;&#93;,&quot;q2&quot;:&#91;&#93;,&quot;q3&quot;:&#91;&#93;,&quot;q4&quot;:&#91;&#93;,&quot;q5&quot;:&#91;&#93;,&quot;q6&quot;:&#91;&#93;,&quot;q7&quot;:&#91;&#93;,&quot;q8&quot;:&#91;&#93;}' data-label='null' data-element-ids='{&quot;dNNg-8&quot;:&quot;q1&quot;,&quot;dNNg-9&quot;:&quot;q2&quot;,&quot;dNNg-10&quot;:&quot;q3&quot;,&quot;dNNg-11&quot;:&quot;q4&quot;,&quot;dNNg-12&quot;:&quot;q5&quot;,&quot;dNNg-13&quot;:&quot;q6&quot;,&quot;dNNg-14&quot;:&quot;q7&quot;,&quot;dNNg-15&quot;:&quot;q8&quot;}'><marimo-json-output data-json-data='{&quot;q1&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;dNNg-8&#x27; random-id=&#x27;36977189-4441-bda8-77d8-837a10459137&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eA 3 \u00d7 3 filter on a 6 \u00d7 6 image with stride 1 gives a feature map of size\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;6 \u00d7 6&amp;quot;,&amp;quot;4 \u00d7 4&amp;quot;,&amp;quot;3 \u00d7 3&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q2&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;dNNg-9&#x27; random-id=&#x27;b57568e4-e15c-0fa8-7435-5f5dc6c2053d&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWindow values (1,0,1 / 0,1,0 / 0,0,0), diagonal filter (0,0,1 / 0,1,0 / 1,0,0), bias \u22122. Feature map value?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;0&amp;quot;,&amp;quot;\u22121&amp;quot;,&amp;quot;3&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q3&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;dNNg-10&#x27; random-id=&#x27;faf055ab-abe6-ee33-cf54-e75ac119c12f&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWho sets the filter values?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the programmer, by hand&amp;quot;,&amp;quot;back propagation&amp;quot;,&amp;quot;max pooling&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q4&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;dNNg-11&#x27; random-id=&#x27;e13ec0f7-8b18-d61b-e9d2-af9c3ec92548&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eReLU on the feature map\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;sets negative values to 0&amp;quot;,&amp;quot;keeps only the maximum&amp;quot;,&amp;quot;normalizes the values to sum to 1&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q5&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;dNNg-12&#x27; random-id=&#x27;c0cc859b-c6b9-99f7-305b-97d8e5831a9d&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eMax pooling selects\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the spot where the filter matched the image best&amp;quot;,&amp;quot;the mean of the region&amp;quot;,&amp;quot;a random cell&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q6&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;dNNg-13&#x27; random-id=&#x27;60ad1594-97af-19d9-6103-fc40b1964a69&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eIn the video, the 6 \u00d7 6 image goes into the neural network as how many input nodes?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;36&amp;quot;,&amp;quot;16&amp;quot;,&amp;quot;4&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q7&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;dNNg-14&#x27; random-id=&#x27;23af0283-b7f9-4085-9008-42c93ce9200e&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWhich part of the CNN uses the correlation between neighbouring pixels?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the filter&amp;quot;,&amp;quot;the output layer&amp;quot;,&amp;quot;softmax&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q8&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;dNNg-15&#x27; random-id=&#x27;864e6c28-22bb-e969-567a-d7056ec0f227&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWhy does the shifted X still give &amp;#x27;X&amp;#x27;?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;max pooling only needs a match somewhere in each region&amp;quot;,&amp;quot;the network was retrained&amp;quot;,&amp;quot;the filter is shifted too&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;}' data-value-types='&quot;python&quot;' data-name='&quot;dictionary&quot;'></marimo-json-output></marimo-dict></marimo-ui-element><marimo-ui-element object-id='dNNg-17' random-id='8976c1d6-f206-b043-f475-77491ba13dda'><marimo-switch data-initial-value='false' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ereveal answers&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-disabled='false'></marimo-switch></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "yCnT",
+      "code_hash": "4a27aaa31470d9a7c130b70c31b33521",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;0 / 8&quot;' data-label='&quot;score&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Flip <strong>reveal answers</strong> to see the correct ones.</em></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "wlCL",
+      "code_hash": "259ebe4d7f8fe8b30f5ebc84813f43dd",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"recap\">Recap</h2>\n<table>\n<thead>\n<tr>\n<th>step</th>\n<th>what it does</th>\n<th>shape (video)</th>\n<th>O example</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>input</td>\n<td>pixels, 0 = white, 1 = black</td>\n<td>6 \u00d7 6</td>\n<td>letter O</td>\n</tr>\n<tr>\n<td>filter (convolution)</td>\n<td>dot product of a 3 \u00d7 3 window and the filter, + bias; stride 1</td>\n<td>4 \u00d7 4 feature map</td>\n<td>first value 3 \u2212 2 = 1</td>\n</tr>\n<tr>\n<td>ReLU</td>\n<td>negative \u2192 0</td>\n<td>4 \u00d7 4</td>\n<td>two cells stay 1</td>\n</tr>\n<tr>\n<td>max pooling</td>\n<td>maximum of each 2 \u00d7 2 region, no overlap</td>\n<td>2 \u00d7 2</td>\n<td>(1, 0, 0, 1)</td>\n</tr>\n<tr>\n<td>flatten</td>\n<td>pooled layer \u2192 column of input nodes</td>\n<td>4 inputs</td>\n<td></td>\n</tr>\n<tr>\n<td>neural network</td>\n<td>1 hidden ReLU node, outputs for O and X</td>\n<td>2 outputs</td>\n<td>hidden input 0.34 \u2192 (1, 0)</td>\n</tr>\n<tr>\n<td>softmax / argmax</td>\n<td>optional, easier to read</td>\n<td>probabilities</td>\n<td></td>\n</tr>\n</tbody>\n</table>\n<table>\n<thead>\n<tr>\n<th>problem of a normal network</th>\n<th>CNN answer</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>too many weights (10 000 per node for 100 \u00d7 100)</td>\n<td>one small filter, few input nodes</td>\n</tr>\n<tr>\n<td>a shift of one pixel can break it</td>\n<td>max pooling tolerates small shifts</td>\n</tr>\n<tr>\n<td>ignores neighbouring pixels</td>\n<td>the filter looks at a region of pixels</td>\n</tr>\n</tbody>\n</table></span>"
+          }
+        }
+      ],
+      "console": []
+    }
+  ]
+}

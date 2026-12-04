@@ -1,0 +1,417 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": "3197e6b8832a3dc1f4895e062c6d306c"
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "ede56dae1b56c6c5cb545c32c394dc0b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "1fc32ed8da75a56c71f12b2e646c9aaa",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"word-embeddings-seq2seq-and-attention-from-words-to-numbers-to-translations\">Word embeddings, seq2seq and attention: from words to numbers to translations</h1></span><iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/viZrOnJclY0\" title=\"Word Embedding and Word2Vec, Clearly Explained\" frameborder=\"0\" allowfullscreen></iframe><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Based on four StatQuest videos by Josh Starmer:\n<a href=\"https://youtu.be/viZrOnJclY0\" rel=\"noopener noreferrer\" target=\"_blank\">Word Embedding and Word2Vec</a>,\n<a href=\"https://youtu.be/L8HKweZIOmg\" rel=\"noopener noreferrer\" target=\"_blank\">Sequence-to-Sequence (seq2seq) Encoder-Decoder Neural Networks</a>,\n<a href=\"https://youtu.be/PSs6nxngL6k\" rel=\"noopener noreferrer\" target=\"_blank\">Attention for Neural Networks</a> and\n<a href=\"https://youtu.be/Qf06XDYXCXI\" rel=\"noopener noreferrer\" target=\"_blank\">Word Embedding in PyTorch + Lightning</a>.</span>\n<span class=\"paragraph\">A neural network needs numbers, not words. A small network can <strong>learn</strong> the numbers for each word (the embeddings).\nAn <strong>encoder-decoder</strong> uses embeddings and unrolled LSTMs to translate one sequence into another.\n<strong>Attention</strong> adds a direct path from every input word to every decoding step.\nPrevious notebook: <code>06_rnn_and_lstm.py</code> (the LSTMs used here). Next notebook: <code>08_transformers.py</code> (attention without LSTMs).</span>\n<span class=\"paragraph\"><strong>Color language used throughout:</strong> <span style=\"color:#6c5b7b\"><strong>purple = movie titles (Troll 2, Gymkata)</strong></span> \u00b7\n<span style=\"color:#2E86AB\"><strong>blue = other tokens / encoder</strong></span> \u00b7\n<span style=\"color:#F18F01\"><strong>orange = decoder / query</strong></span> \u00b7\n<span style=\"color:#e4572e\"><strong>red = result (prediction, attention output)</strong></span> \u00b7\n<span style=\"color:#999\"><strong>gray = previous state</strong></span></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "f04e22dbd3aad22bb17b82d27f8540f4",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "ba81ed8eebfcc8ca9b19f8ced83459d7",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-why-not-random-numbers\">1. Why not random numbers?</h2>\n<span class=\"paragraph\">One easy way to turn words into numbers is to give each word a random number.\n\"Troll 2 is great!\" and \"Troll 2 is awesome!\" then give <em>great!</em> = 4.2 and <em>awesome!</em> = \u221232.1.\nThe two words mean similar things, but their numbers are far apart.\nWhat the network learns about <em>great!</em> does not help it with <em>awesome!</em>.</span>\n<span class=\"paragraph\">It is better if <strong>similar words get similar numbers</strong>.\nIt also helps to give each word <strong>more than one number</strong>, so that one number can track the positive use of \"great\" and another the sarcastic use.\nA small neural network can find these numbers for us.</span>\n<h2 id=\"2-the-word-embedding-network\">2. The word-embedding network</h2>\n<span class=\"paragraph\">The training data are two phrases: <strong>\"Troll 2 is great!\"</strong> and <strong>\"Gymkata is great!\"</strong> (\"Troll 2\" counts as one word).</span>\n<ul>\n<li>There is one input per unique word (4 inputs). A word goes in as a <strong>one-hot</strong> vector, for example Troll 2 = <marimo-tex class=\"arithmatex\">||([1, 0, 0, 0]||)</marimo-tex>.</li>\n<li>Each input connects to 2 activation functions. They use the <strong>identity</strong> function, so they only add things up.</li>\n<li>The weights from a word to the 2 activation functions are the word's <strong>2 embedding values</strong>. Because the input is one-hot, the hidden values <em>are</em> the weights of that word.</li>\n<li>The hidden values connect to 4 outputs, then <strong>softmax</strong>, then <strong>cross entropy</strong> loss.</li>\n<li>The task: predict the <strong>next word</strong>. Troll 2 \u2192 is, is \u2192 great!, Gymkata \u2192 is. As in the PyTorch video, great! (which has no next word) is told to predict Gymkata.</li>\n</ul>\n<marimo-tex class=\"arithmatex\">||[\\mathbf h = W_\\text{in}^\\top \\mathbf x, \\qquad \\mathbf p = \\text{softmax}(W_\\text{out}\\,\\mathbf h), \\qquad L = -\\log p_\\text{next word}||]</marimo-tex><span class=\"paragraph\">The training below uses Adam with learning rate 0.1 for 100 epochs, as in the PyTorch video.\nTroll 2 starts at the video's (0.38, 0.42). The other starting weights are random (uniform between \u22120.5 and 0.5), and the seed was chosen so that, like in the video,\nthe untrained network predicts \"is\" for Troll 2 <em>just barely</em> and wrongly predicts \"is\" for \"is\".</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "c51b5f7746e07e21866a756a79dec6cb",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='lEQa-0' random-id='9c72de2f-4f00-bc80-efab-3b7a5a2eba6e'><marimo-dropdown data-initial-value='&#91;&quot;next word (video)&quot;&#93;' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003etraining pairs&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-options='&#91;&quot;next word (video)&quot;,&quot;skip-gram (window 1)&quot;&#93;' data-allow-select-none='false' data-searchable='false' data-full-width='false' data-disabled='false'></marimo-dropdown></marimo-ui-element><marimo-ui-element object-id='lEQa-1' random-id='9b10d3ef-c675-0925-f206-4e9c07e3a79e'><marimo-slider data-initial-value='0.1' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eAdam learning rate&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0.01' data-stop='0.5' data-step='0.01' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='lEQa-2' random-id='35c4d1f6-e313-d33d-ce10-5c775313b5aa'><marimo-number data-initial-value='81' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003erandom seed&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='999' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": "ed3e3733b9a7450081b44b8882f3fee1",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": "3e43646d4517a7ebb18ca85b971f0a81",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "37c885d715a7b45b31ba5e97e7c93d2f",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": "cffa794bcb40701a238b632198546923",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Epoch 0: embeddings (= input weights) and softmax outputs</strong></span></span><marimo-ui-element object-id='BYtC-0' random-id='37651e81-00de-b417-dd17-04c91b755bd5'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;input&#92;&quot;:&#92;&quot;Troll 2&#92;&quot;,&#92;&quot;embedding 1&#92;&quot;:0.38,&#92;&quot;embedding 2&#92;&quot;:0.42,&#92;&quot;p(Troll 2)&#92;&quot;:0.18,&#92;&quot;p(is)&#92;&quot;:0.3,&#92;&quot;p(great!)&#92;&quot;:0.28,&#92;&quot;p(Gymkata)&#92;&quot;:0.24,&#92;&quot;predicted&#92;&quot;:&#92;&quot;is&#92;&quot;,&#92;&quot;wanted&#92;&quot;:&#92;&quot;is&#92;&quot;},{&#92;&quot;input&#92;&quot;:&#92;&quot;is&#92;&quot;,&#92;&quot;embedding 1&#92;&quot;:0.41,&#92;&quot;embedding 2&#92;&quot;:0.11,&#92;&quot;p(Troll 2)&#92;&quot;:0.21,&#92;&quot;p(is)&#92;&quot;:0.3,&#92;&quot;p(great!)&#92;&quot;:0.25,&#92;&quot;p(Gymkata)&#92;&quot;:0.24,&#92;&quot;predicted&#92;&quot;:&#92;&quot;is&#92;&quot;,&#92;&quot;wanted&#92;&quot;:&#92;&quot;great!&#92;&quot;},{&#92;&quot;input&#92;&quot;:&#92;&quot;great!&#92;&quot;,&#92;&quot;embedding 1&#92;&quot;:-0.06,&#92;&quot;embedding 2&#92;&quot;:0.0,&#92;&quot;p(Troll 2)&#92;&quot;:0.25,&#92;&quot;p(is)&#92;&quot;:0.24,&#92;&quot;p(great!)&#92;&quot;:0.25,&#92;&quot;p(Gymkata)&#92;&quot;:0.25,&#92;&quot;predicted&#92;&quot;:&#92;&quot;Troll 2&#92;&quot;,&#92;&quot;wanted&#92;&quot;:&#92;&quot;Gymkata&#92;&quot;},{&#92;&quot;input&#92;&quot;:&#92;&quot;Gymkata&#92;&quot;,&#92;&quot;embedding 1&#92;&quot;:-0.03,&#92;&quot;embedding 2&#92;&quot;:-0.4,&#92;&quot;p(Troll 2)&#92;&quot;:0.31,&#92;&quot;p(is)&#92;&quot;:0.23,&#92;&quot;p(great!)&#92;&quot;:0.21,&#92;&quot;p(Gymkata)&#92;&quot;:0.24,&#92;&quot;predicted&#92;&quot;:&#92;&quot;Troll 2&#92;&quot;,&#92;&quot;wanted&#92;&quot;:&#92;&quot;is&#92;&quot;}&#93;&quot;' data-total-rows='4' data-total-columns='9' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;input&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;embedding 1&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;embedding 2&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;p(Troll 2)&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;p(is)&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;p(great!)&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;p(Gymkata)&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;predicted&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;wanted&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "ff6d93260d33f4fa4ea90b7487a60160",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eAt epoch 0, read the table. Troll 2 predicts &#92;&quot;is&#92;&quot; with p = 0.30, only just above &#92;&quot;great!&#92;&quot; (0.28). The input &#92;&quot;is&#92;&quot; predicts &#92;&quot;is&#92;&quot;, which is wrong.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003ePress &#92;u003cstrong&#92;u003eplay&#92;u003c/strong&#92;u003e. Troll 2 and Gymkata move toward each other: both must predict &#92;&quot;is&#92;&quot;, so backpropagation pushes their weights to the same place. At epoch 100 every prediction is right with p \u2248 1.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eChange the &#92;u003cstrong&#92;u003eseed&#92;u003c/strong&#92;u003e. The final picture rotates and moves, but Troll 2 and Gymkata always end close together. Only the &#92;u003cem&#92;u003erelative&#92;u003c/em&#92;u003e positions mean something.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSwitch to &#92;u003cstrong&#92;u003eskip-gram&#92;u003c/strong&#92;u003e: each word now predicts its neighbours on both sides. Troll 2 and Gymkata have exactly the same target (&#92;&quot;is&#92;&quot;), so they still meet. In skip-gram &#92;&quot;great!&#92;&quot; also predicts only &#92;&quot;is&#92;&quot;, so it joins them.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": "e5b6898f5fcbdce0e3b4131889630dd8",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"3-word2vec-more-context-and-negative-sampling\">3. word2vec: more context, and negative sampling</h2>\n<span class=\"paragraph\">Predicting only the next word gives little context. <strong>word2vec</strong> uses two ways to add context:</span>\n<table>\n<thead>\n<tr>\n<th>method</th>\n<th>input</th>\n<th>predict</th>\n<th>example</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>continuous bag of words</strong> (CBOW)</td>\n<td>the surrounding words</td>\n<td>the word in the middle</td>\n<td>\"Troll 2\", \"great!\" \u2192 \"is\"</td>\n</tr>\n<tr>\n<td><strong>skip-gram</strong></td>\n<td>the word in the middle</td>\n<td>the surrounding words</td>\n<td>\"is\" \u2192 \"Troll 2\", \"great!\", \"Gymkata\"</td>\n</tr>\n</tbody>\n</table>\n<span class=\"paragraph\">In practice there are 100 or more activation functions (embedding values per word) and the vocabulary is about 3 million words and phrases (trained on all of Wikipedia).\nThe number of weights is then</span>\n<marimo-tex class=\"arithmatex\">||[3\\,000\\,000 \\times 100 \\;(\\text{inputs} \\to \\text{hidden}) \\;+\\; 100 \\times 3\\,000\\,000 \\;(\\text{hidden} \\to \\text{outputs}) = 600 \\text{ million}.||]</marimo-tex><span class=\"paragraph\"><strong>Negative sampling</strong> makes one training step cheap:</span>\n<ul>\n<li>The input is one-hot. Only the weights of the one input word are multiplied by a non-zero value, so only those weights get a gradient.</li>\n<li>Of the outputs, only the wanted word (for example \"a\") and a few randomly selected words that we do <em>not</em> want to predict (for example \"abandon\", usually 2 to 20 of them) are used.</li>\n</ul>\n<span class=\"paragraph\">Use the sliders to see how many weights one step changes.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "emfo",
+      "code_hash": "37764de93346db898ee95b4afb1f6bc8",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='emfo-0' random-id='d311fa1e-af61-68c1-2821-94e9ffe9e6d0'><marimo-slider data-initial-value='4' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003evocabulary size&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='4' data-step='1' data-steps='&#91;4,1000,100000,1000000,3000000&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='emfo-1' random-id='32b433c1-e94b-dc81-98de-02a5c2797c91'><marimo-slider data-initial-value='100' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eembedding values per word&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='2' data-stop='300' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='emfo-2' random-id='3060a46b-bf7d-fdb5-5af3-f539bd3d8b54'><marimo-slider data-initial-value='1' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003enegative samples&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='1' data-stop='20' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='false' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Hstk",
+      "code_hash": "637879ae35335017abd6039951ee00d1",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: space-between;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;600,000,000&quot;' data-label='&quot;total weights&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;300,000,100&quot;' data-label='&quot;weights per step (one-hot input only)&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;300&quot;' data-label='&quot;weights per step with negative sampling&quot;' data-caption='&quot;5.00e-07 of all weights&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nWHF",
+      "code_hash": "fcfe4d84fdd94b91db999c86e3fffe91",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">With 3 million words, 100 values and 1 negative sample (\"abandon\"), one step changes only <strong>300</strong> weights:\n100 for the input word, 100 for \"a\" and 100 for \"abandon\".</span>\n<h2 id=\"4-sequence-to-sequence-translating-lets-go-into-vamos\">4. Sequence to sequence: translating \"Let's go\" into \"Vamos\"</h2>\n<span class=\"paragraph\">Translation is a <strong>seq2seq</strong> problem: the input and the output are sequences, with different lengths.\n\"Let's go\" (2 words) becomes \"Vamos\" (1 word). An <strong>encoder-decoder</strong> handles this with unrolled LSTMs (see <code>06_rnn_and_lstm.py</code>).</span>\n<ul>\n<li><strong>Tokens.</strong> The English vocabulary is <em>let's</em>, <em>to</em>, <em>go</em> and <strong>&lt;EOS&gt;</strong> (end of sentence). The Spanish vocabulary is <em>ir</em>, <em>vamos</em>, <em>y</em> and &lt;EOS&gt;. Each has its own embedding layer with 2 values per token.</li>\n<li><strong>Encoder.</strong> Embedding \u2192 2 layers of LSTMs, 2 LSTM cells per layer. The LSTMs start with zeros. The encoder unrolls once per input word and <strong>reuses the same weights and biases</strong> at every step.</li>\n<li><strong>Context vector.</strong> The last long- and short-term memories (cell and hidden states) of both encoder layers.</li>\n<li><strong>Decoder.</strong> A separate 2 \u00d7 2 LSTM stack with its own weights. The context vector initializes its memories. The first input is &lt;EOS&gt;. The top-layer outputs go through a <strong>fully connected layer</strong> (2 inputs, 4 outputs) and a softmax that picks a token.\n  The predicted token is the next input. Decoding stops at &lt;EOS&gt; or at a maximum length.</li>\n<li><strong>Teacher forcing (training only).</strong> The decoder input is the <strong>known correct</strong> token, not the predicted one, and decoding stops where the known phrase stops.</li>\n</ul>\n<span class=\"paragraph\">The stepper shows the computation. Switch the mode to see teacher forcing with the video's wrong predictions (\"y\", then \"ir\").</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "iLit",
+      "code_hash": "aa00a58e53d1953553f3a1b560f485de",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ZHCJ",
+      "code_hash": "2a02cd88f63dd73c5722d14997f26465",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ROlb",
+      "code_hash": "0d84b76257250bd288c52c98d1723554",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='ROlb-0' random-id='d3437bd6-e953-fe47-5171-493895132b94'><marimo-radio data-initial-value='&quot;inference (use predictions)&quot;' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003edecoder mode&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-options='&#91;&quot;inference (use predictions)&quot;,&quot;training (teacher forcing)&quot;&#93;' data-inline='true' data-disabled='false'></marimo-radio></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "qnkX",
+      "code_hash": "bdf143ad9fca4a972c755ac21434e63e",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "TqIu",
+      "code_hash": "16ec8c8395f59bbc6641894eb02afe25",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Count the weights and biases.</strong> Each embedding layer: 4 tokens \u00d7 2 = 8.\nEach 2-layer LSTM stack: 2 \u00d7 4 gates \u00d7 (2\u00b72 + 2\u00b72 + 2 biases\u00b72) = 96.\nFully connected layer: 2 \u00d7 4 + 4 = 12.\nTotal: 2\u00b78 + 2\u00b796 + 12 = <strong>220</strong>, the \"220 weights and biases\" of the video's model\n(the original manuscript had 384 million).</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Vxnm",
+      "code_hash": "1df2b65e7db9609f3a1e1966bbee7b98",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eStep through in inference mode. Count how many numbers carry &#92;&quot;Let&#x27;s go&#92;&quot; to the decoder: 2 layers \u00d7 2 cells \u00d7 (cell + hidden) = 8.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSwitch to &#92;u003cstrong&#92;u003etraining (teacher forcing)&#92;u003c/strong&#92;u003e. The wrong prediction &#92;u003cem&#92;u003ey&#92;u003c/em&#92;u003e does not feed the next step. The decoder gets the known &#92;u003cem&#92;u003evamos&#92;u003c/em&#92;u003e.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eAsk: what happens to the context vector for a 30-word sentence? The same 8 numbers must hold all of it. That is the problem attention solves.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "DnEU",
+      "code_hash": "b32c559068b39d0bddd3a5d47d5f4b0c",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"5-attention\">5. Attention</h2>\n<span class=\"paragraph\">For long input such as \"Don't eat the delicious looking and smelling pizza\", the first word can get lost in the context vector.\nWithout \"don't\" the meaning flips. <strong>Attention</strong> adds one new path per input word from the encoder to each decoder step.</span>\n<span class=\"paragraph\">For the first decoder step (input &lt;EOS&gt;):</span>\n<ol>\n<li>\n<span class=\"paragraph\"><strong>Similarity scores.</strong> Compare the encoder LSTM outputs (short-term memories) for each input word with the decoder output for &lt;EOS&gt;.\n   The cosine similarity is</span>\n<marimo-tex class=\"arithmatex\">||[\\cos(\\mathbf A, \\mathbf B) = \\frac{\\sum_i A_i B_i}{\\sqrt{\\sum_i A_i^2}\\,\\sqrt{\\sum_i B_i^2}}.||]</marimo-tex><span class=\"paragraph\">The numerator alone is the <strong>dot product</strong>. It is more common for attention: it is easy to compute, and the number of LSTM cells is always the same, so the scaling is not needed.</span>\n</li>\n<li><strong>Softmax</strong> turns the scores into percentages that add up to 1.</li>\n<li><strong>Weighted sum.</strong> Scale each encoder output by its percentage and add them. The result is the <strong>attention value</strong> for &lt;EOS&gt;.</li>\n<li>The attention values and the decoder encoding for &lt;EOS&gt; go into a fully connected layer and a softmax, which picks <em>vamos</em>.</li>\n</ol>\n<span class=\"paragraph\">Video numbers: encoder output for <em>let's</em> = (\u22120.76, 0.75), decoder output for &lt;EOS&gt; = (0.91, 0.38).\nCosine similarity \u22120.39, dot product \u22120.41. The dot product for <em>go</em> is 0.01. Softmax gives 40% <em>let's</em> and 60% <em>go</em>.\nThe video does not state the encoder output for <em>go</em>. The widget uses the reconstructed value (0.21, \u22120.48), whose dot product with &lt;EOS&gt; is 0.01.</span>\n<span class=\"paragraph\"><strong>Drag the arrow tips.</strong> Blue = encoder outputs (keys and values), orange = decoder output (the query), red = attention output (weighted sum).</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ulZA",
+      "code_hash": "2389484500331e6931f0b516a69af588",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ecfG",
+      "code_hash": "70a77f12eb93de6cb2c37411b9f18a71",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "Pvdt",
+      "code_hash": "917c77b5421b92911a7dc61185763b73",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ZBYS",
+      "code_hash": "24e91ec24e27e2610441c65dcc3fd0f0",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='ZBYS-0' random-id='3fa25eb3-0b1d-79e4-d78f-1e37b6fc6320'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;word&#92;&quot;:&#92;&quot;let&#x27;s&#92;&quot;,&#92;&quot;dot product&#92;&quot;:-0.407,&#92;&quot;cosine&#92;&quot;:-0.386,&#92;&quot;softmax weight&#92;&quot;:0.398},{&#92;&quot;word&#92;&quot;:&#92;&quot;go&#92;&quot;,&#92;&quot;dot product&#92;&quot;:0.009,&#92;&quot;cosine&#92;&quot;:0.017,&#92;&quot;softmax weight&#92;&quot;:0.602}&#93;&quot;' data-total-rows='2' data-total-columns='4' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;word&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;dot product&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;cosine&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;softmax weight&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element><marimo-mime-renderer data-mime='&quot;application/vnd.vegalite.v6+json&quot;' data-data='&quot;{&#92;n  &#92;&quot;&#36;schema&#92;&quot;: &#92;&quot;https://vega.github.io/schema/vega-lite/v6.4.1.json&#92;&quot;,&#92;n  &#92;&quot;config&#92;&quot;: {&#92;n    &#92;&quot;view&#92;&quot;: {&#92;n      &#92;&quot;continuousHeight&#92;&quot;: 300,&#92;n      &#92;&quot;continuousWidth&#92;&quot;: 300&#92;n    }&#92;n  },&#92;n  &#92;&quot;data&#92;&quot;: {&#92;n    &#92;&quot;name&#92;&quot;: &#92;&quot;data-ed39255cc42d2cbf688c22ac5907e41e&#92;&quot;&#92;n  },&#92;n  &#92;&quot;datasets&#92;&quot;: {&#92;n    &#92;&quot;data-ed39255cc42d2cbf688c22ac5907e41e&#92;&quot;: &#91;&#92;n      {&#92;n        &#92;&quot;cosine&#92;&quot;: -0.3861456052495504,&#92;n        &#92;&quot;dot product&#92;&quot;: -0.4066,&#92;n        &#92;&quot;softmax weight&#92;&quot;: 0.39764196405555946,&#92;n        &#92;&quot;word&#92;&quot;: &#92;&quot;let&#x27;s&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;cosine&#92;&quot;: 0.016838495036128144,&#92;n        &#92;&quot;dot product&#92;&quot;: 0.008699999999999992,&#92;n        &#92;&quot;softmax weight&#92;&quot;: 0.6023580359444405,&#92;n        &#92;&quot;word&#92;&quot;: &#92;&quot;go&#92;&quot;&#92;n      }&#92;n    &#93;&#92;n  },&#92;n  &#92;&quot;encoding&#92;&quot;: {&#92;n    &#92;&quot;tooltip&#92;&quot;: &#91;&#92;n      {&#92;n        &#92;&quot;field&#92;&quot;: &#92;&quot;word&#92;&quot;,&#92;n        &#92;&quot;type&#92;&quot;: &#92;&quot;nominal&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;field&#92;&quot;: &#92;&quot;dot product&#92;&quot;,&#92;n        &#92;&quot;type&#92;&quot;: &#92;&quot;quantitative&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;field&#92;&quot;: &#92;&quot;cosine&#92;&quot;,&#92;n        &#92;&quot;type&#92;&quot;: &#92;&quot;quantitative&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;field&#92;&quot;: &#92;&quot;softmax weight&#92;&quot;,&#92;n        &#92;&quot;type&#92;&quot;: &#92;&quot;quantitative&#92;&quot;&#92;n      }&#92;n    &#93;,&#92;n    &#92;&quot;x&#92;&quot;: {&#92;n      &#92;&quot;field&#92;&quot;: &#92;&quot;softmax weight&#92;&quot;,&#92;n      &#92;&quot;scale&#92;&quot;: {&#92;n        &#92;&quot;domain&#92;&quot;: &#91;&#92;n          0,&#92;n          1&#92;n        &#93;&#92;n      },&#92;n      &#92;&quot;type&#92;&quot;: &#92;&quot;quantitative&#92;&quot;&#92;n    },&#92;n    &#92;&quot;y&#92;&quot;: {&#92;n      &#92;&quot;field&#92;&quot;: &#92;&quot;word&#92;&quot;,&#92;n      &#92;&quot;sort&#92;&quot;: null,&#92;n      &#92;&quot;type&#92;&quot;: &#92;&quot;nominal&#92;&quot;&#92;n    }&#92;n  },&#92;n  &#92;&quot;height&#92;&quot;: 80,&#92;n  &#92;&quot;mark&#92;&quot;: {&#92;n    &#92;&quot;color&#92;&quot;: &#92;&quot;#e4572e&#92;&quot;,&#92;n    &#92;&quot;type&#92;&quot;: &#92;&quot;bar&#92;&quot;&#92;n  },&#92;n  &#92;&quot;title&#92;&quot;: &#92;&quot;Python check: softmax weights&#92;&quot;,&#92;n  &#92;&quot;usermeta&#92;&quot;: {&#92;n    &#92;&quot;embedOptions&#92;&quot;: {}&#92;n  },&#92;n  &#92;&quot;width&#92;&quot;: &#92;&quot;container&#92;&quot;&#92;n}&quot;'></marimo-mime-renderer><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Attention values for <EOS> (Python): <strong>(-0.176, 0.009)</strong></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aLJB",
+      "code_hash": "6bd7d398514b1eb6177a6aca651dd90c",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eAt the start values, check the video&#x27;s numbers: cosine \u22120.39, dot product \u22120.41 and 0.01, weights 40% / 60%.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eDrag the orange query on top of &#92;u003cem&#92;u003elet&#x27;s&#92;u003c/em&#92;u003e. Its score becomes the largest, and the red attention arrow moves toward &#92;u003cem&#92;u003elet&#x27;s&#92;u003c/em&#92;u003e.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eDrag both blue arrows &#92;u003cstrong&#92;u003elonger&#92;u003c/strong&#92;u003e in the same direction. The dot products grow, the cosine stays the same, and the softmax becomes sharper: with dot products, length matters.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003ePoint the query exactly between the two words. Both get 50%, and the attention value is their average.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nHfw",
+      "code_hash": "8f5c0f99e3b24b558aea8afdd831ce52",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"6-word-embedding-in-pytorch\">6. Word embedding in PyTorch</h2>\n<span class=\"paragraph\">The PyTorch video trains the same tiny network with <code>nn.Linear</code> (4 \u2192 2 and 2 \u2192 4, <code>bias=False</code>), <code>nn.CrossEntropyLoss</code> (which applies the softmax itself), Adam with <code>lr=0.1</code>, and 100 epochs.\nIt then loads the learned weights into <code>nn.Embedding.from_pretrained</code> (transposed, because <code>nn.Embedding</code> wants one row per token).\nThe video uses Lightning. The cell below uses the equivalent plain PyTorch loop. For reading only, here is the video's Lightning version:</span>\n<div class=\"language-python codehilite\"><pre><span></span><code><span class=\"kn\">import</span><span class=\"w\"> </span><span class=\"nn\">lightning</span><span class=\"w\"> </span><span class=\"k\">as</span><span class=\"w\"> </span><span class=\"nn\">L</span>\n\n<span class=\"k\">class</span><span class=\"w\"> </span><span class=\"nc\">WordEmbeddingWithLinear</span><span class=\"p\">(</span><span class=\"n\">L</span><span class=\"o\">.</span><span class=\"n\">LightningModule</span><span class=\"p\">):</span>\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"fm\">__init__</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">):</span>\n        <span class=\"nb\">super</span><span class=\"p\">()</span><span class=\"o\">.</span><span class=\"fm\">__init__</span><span class=\"p\">()</span>\n        <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">input_to_hidden</span> <span class=\"o\">=</span> <span class=\"n\">nn</span><span class=\"o\">.</span><span class=\"n\">Linear</span><span class=\"p\">(</span><span class=\"n\">in_features</span><span class=\"o\">=</span><span class=\"mi\">4</span><span class=\"p\">,</span> <span class=\"n\">out_features</span><span class=\"o\">=</span><span class=\"mi\">2</span><span class=\"p\">,</span> <span class=\"n\">bias</span><span class=\"o\">=</span><span class=\"kc\">False</span><span class=\"p\">)</span>\n        <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">hidden_to_output</span> <span class=\"o\">=</span> <span class=\"n\">nn</span><span class=\"o\">.</span><span class=\"n\">Linear</span><span class=\"p\">(</span><span class=\"n\">in_features</span><span class=\"o\">=</span><span class=\"mi\">2</span><span class=\"p\">,</span> <span class=\"n\">out_features</span><span class=\"o\">=</span><span class=\"mi\">4</span><span class=\"p\">,</span> <span class=\"n\">bias</span><span class=\"o\">=</span><span class=\"kc\">False</span><span class=\"p\">)</span>\n        <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">loss</span> <span class=\"o\">=</span> <span class=\"n\">nn</span><span class=\"o\">.</span><span class=\"n\">CrossEntropyLoss</span><span class=\"p\">()</span>\n\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"nf\">forward</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">,</span> <span class=\"nb\">input</span><span class=\"p\">):</span>\n        <span class=\"n\">hidden</span> <span class=\"o\">=</span> <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">input_to_hidden</span><span class=\"p\">(</span><span class=\"nb\">input</span><span class=\"p\">)</span>\n        <span class=\"n\">output_values</span> <span class=\"o\">=</span> <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">hidden_to_output</span><span class=\"p\">(</span><span class=\"n\">hidden</span><span class=\"p\">)</span>\n        <span class=\"k\">return</span> <span class=\"n\">output_values</span>\n\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"nf\">configure_optimizers</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">):</span>\n        <span class=\"k\">return</span> <span class=\"n\">Adam</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">parameters</span><span class=\"p\">(),</span> <span class=\"n\">lr</span><span class=\"o\">=</span><span class=\"mf\">0.1</span><span class=\"p\">)</span>\n\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"nf\">training_step</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">,</span> <span class=\"n\">batch</span><span class=\"p\">,</span> <span class=\"n\">batch_idx</span><span class=\"p\">):</span>\n        <span class=\"n\">input_i</span><span class=\"p\">,</span> <span class=\"n\">label_i</span> <span class=\"o\">=</span> <span class=\"n\">batch</span>\n        <span class=\"n\">output_i</span> <span class=\"o\">=</span> <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">forward</span><span class=\"p\">(</span><span class=\"n\">input_i</span><span class=\"p\">)</span>\n        <span class=\"n\">loss</span> <span class=\"o\">=</span> <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">loss</span><span class=\"p\">(</span><span class=\"n\">output_i</span><span class=\"p\">,</span> <span class=\"n\">label_i</span><span class=\"p\">)</span>\n        <span class=\"k\">return</span> <span class=\"n\">loss</span>\n\n<span class=\"n\">modelLinear</span> <span class=\"o\">=</span> <span class=\"n\">WordEmbeddingWithLinear</span><span class=\"p\">()</span>\n<span class=\"n\">trainer</span> <span class=\"o\">=</span> <span class=\"n\">L</span><span class=\"o\">.</span><span class=\"n\">Trainer</span><span class=\"p\">(</span><span class=\"n\">max_epochs</span><span class=\"o\">=</span><span class=\"mi\">100</span><span class=\"p\">)</span>\n<span class=\"n\">trainer</span><span class=\"o\">.</span><span class=\"n\">fit</span><span class=\"p\">(</span><span class=\"n\">modelLinear</span><span class=\"p\">,</span> <span class=\"n\">train_dataloaders</span><span class=\"o\">=</span><span class=\"n\">dataloader</span><span class=\"p\">)</span>\n</code></pre></div>\n<span class=\"paragraph\">Training takes a few seconds, so it runs only when you press the button.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "xXTn",
+      "code_hash": "0f028f7b66391dc9ce5216e9be584f49",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='xXTn-0' random-id='c30a9834-b152-752a-13d8-007a4f5a3e0b'><marimo-button data-initial-value='0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eTrain the PyTorch embedding network (100 epochs)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;neutral&quot;' data-disabled='false' data-full-width='false'></marimo-button></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "AjVT",
+      "code_hash": "7ff93132b5fc50e1e8ded9ee61f6e900",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Press the button to train with PyTorch.</em></span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "pHFh",
+      "code_hash": "9d4612c2c3f564e3530ab888d75a34de",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"7-quiz\">7. Quiz</h2></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "NCOB",
+      "code_hash": "b4dc7cf4c4d8e4fef02911b6ae1608fb",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='NCOB-16' random-id='0ef93475-302f-474b-16e3-a29839be5abb'><marimo-dict data-initial-value='{&quot;q1&quot;:&#91;&#93;,&quot;q2&quot;:&#91;&#93;,&quot;q3&quot;:&#91;&#93;,&quot;q4&quot;:&#91;&#93;,&quot;q5&quot;:&#91;&#93;,&quot;q6&quot;:&#91;&#93;,&quot;q7&quot;:&#91;&#93;,&quot;q8&quot;:&#91;&#93;}' data-label='null' data-element-ids='{&quot;NCOB-8&quot;:&quot;q1&quot;,&quot;NCOB-9&quot;:&quot;q2&quot;,&quot;NCOB-10&quot;:&quot;q3&quot;,&quot;NCOB-11&quot;:&quot;q4&quot;,&quot;NCOB-12&quot;:&quot;q5&quot;,&quot;NCOB-13&quot;:&quot;q6&quot;,&quot;NCOB-14&quot;:&quot;q7&quot;,&quot;NCOB-15&quot;:&quot;q8&quot;}'><marimo-json-output data-json-data='{&quot;q1&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;NCOB-8&#x27; random-id=&#x27;c1859754-3c0c-3996-d14b-13a67ca56d4e&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eIn the embedding network, the embedding values of a word are\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the softmax outputs&amp;quot;,&amp;quot;the weights from its input to the activation functions&amp;quot;,&amp;quot;random numbers that never change&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q2&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;NCOB-9&#x27; random-id=&#x27;15979c8a-5c63-36de-3ebb-a5c8a6231f65&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWhy do Troll 2 and Gymkata end up close?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;they have similar spelling&amp;quot;,&amp;quot;they appear in the same context, so they must predict the same next word&amp;quot;,&amp;quot;the seed puts them there&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q3&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;NCOB-10&#x27; random-id=&#x27;df4a29bb-37f2-8670-ed69-e4168f88acd2&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eSkip-gram\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;uses the middle word to predict the surrounding words&amp;quot;,&amp;quot;uses the surrounding words to predict the middle word&amp;quot;,&amp;quot;skips every second word&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q4&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;NCOB-11&#x27; random-id=&#x27;3526f6c9-a0f3-0e50-7e47-b9bfca18ef06&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWith negative sampling (3 M words, 100 values, 1 negative word), one step updates\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;600 million weights&amp;quot;,&amp;quot;300 million weights&amp;quot;,&amp;quot;300 weights&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q5&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;NCOB-12&#x27; random-id=&#x27;3c475f12-166d-18e4-b0b1-d32587952ac0&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eThe context vector is\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the last cell and hidden states of the encoder LSTMs&amp;quot;,&amp;quot;the embedding of &amp;#92;u003cEOS&amp;#92;u003e&amp;quot;,&amp;quot;the softmax output of the decoder&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q6&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;NCOB-13&#x27; random-id=&#x27;6cee2a0e-be69-db39-7dbf-e97c53afa6a8&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eTeacher forcing means the decoder input during training is\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the predicted token&amp;quot;,&amp;quot;the known correct token&amp;quot;,&amp;quot;always &amp;#92;u003cEOS&amp;#92;u003e&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q7&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;NCOB-14&#x27; random-id=&#x27;4b7b0842-e5f9-d4a3-adee-8f9e45510f19&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eDot products \u22120.41 (let&amp;#x27;s) and 0.01 (go). The softmax weights are about\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;50% / 50%&amp;quot;,&amp;quot;40% / 60%&amp;quot;,&amp;quot;0% / 100%&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q8&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;NCOB-15&#x27; random-id=&#x27;c4855a6e-2377-66a3-682e-6164d83d2964&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWhy is the dot product preferred over the cosine similarity in attention?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;it is always between \u22121 and 1&amp;quot;,&amp;quot;it is simpler, and the scaling is not needed with a fixed number of LSTM cells&amp;quot;,&amp;quot;it ignores the direction of the vectors&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;}' data-value-types='&quot;python&quot;' data-name='&quot;dictionary&quot;'></marimo-json-output></marimo-dict></marimo-ui-element><marimo-ui-element object-id='NCOB-17' random-id='c5213c15-1a78-43c9-8476-390b89a7a4f0'><marimo-switch data-initial-value='false' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ereveal answers&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-disabled='false'></marimo-switch></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aqbW",
+      "code_hash": "4a27aaa31470d9a7c130b70c31b33521",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;0 / 8&quot;' data-label='&quot;score&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Flip <strong>reveal answers</strong> to see the correct ones.</em></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TRpd",
+      "code_hash": "865e47d386ce8ed475161614b5f0dcb3",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"recap\">Recap</h2>\n<table>\n<thead>\n<tr>\n<th>idea</th>\n<th>what it does</th>\n<th>key formula / number</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>word embedding</td>\n<td>learns numbers per word from context; similar words get similar numbers</td>\n<td><marimo-tex class=\"arithmatex\">||(\\mathbf h = W_\\text{in}^\\top \\mathbf x||)</marimo-tex> (one-hot picks a row)</td>\n</tr>\n<tr>\n<td>training task</td>\n<td>predict the next word, softmax + cross entropy</td>\n<td><marimo-tex class=\"arithmatex\">||(L = -\\log p_\\text{next}||)</marimo-tex></td>\n</tr>\n<tr>\n<td>CBOW / skip-gram</td>\n<td>surrounding \u2192 middle / middle \u2192 surrounding</td>\n<td>more context per word</td>\n</tr>\n<tr>\n<td>negative sampling</td>\n<td>update only the input word, the wanted output and a few unwanted outputs</td>\n<td>300 of 600 million weights per step</td>\n</tr>\n<tr>\n<td>encoder</td>\n<td>embedding + unrolled stacked LSTMs, same weights at each step</td>\n<td>context vector = last cell and hidden states</td>\n</tr>\n<tr>\n<td>decoder</td>\n<td>separate LSTMs, start with &lt;EOS&gt;, feed predictions until &lt;EOS&gt;</td>\n<td>FC layer + softmax per step</td>\n</tr>\n<tr>\n<td>teacher forcing</td>\n<td>in training, feed the known token, stop at the known length</td>\n<td></td>\n</tr>\n<tr>\n<td>attention</td>\n<td>score each encoder output against the decoder output, softmax, weighted sum</td>\n<td><marimo-tex class=\"arithmatex\">||(\\text{softmax}(\\mathbf k_j \\cdot \\mathbf q)||)</marimo-tex>; \u22120.41, 0.01 \u2192 40% / 60%</td>\n</tr>\n</tbody>\n</table>\n<span class=\"paragraph\">Next: <code>08_transformers.py</code> keeps the attention and drops the LSTMs.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    }
+  ]
+}
