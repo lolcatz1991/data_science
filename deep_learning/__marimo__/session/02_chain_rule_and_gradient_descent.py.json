@@ -1,0 +1,404 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": "db114483a7db3e4d9a3cf78cd9732d29"
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "ede56dae1b56c6c5cb545c32c394dc0b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "48ecb1c66fad7f5578adcaefeab63ea9",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"the-chain-rule-and-gradient-descent-an-explorable-lesson\">The chain rule and gradient descent: an explorable lesson</h1></span><iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/wl1myxrtQHQ\" title=\"The Chain Rule, Clearly Explained\" frameborder=\"0\" allowfullscreen></iframe><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Based on two StatQuest videos by Josh Starmer:\n<a href=\"https://youtu.be/wl1myxrtQHQ\" rel=\"noopener noreferrer\" target=\"_blank\"><em>The Chain Rule, Clearly Explained!!!</em></a> and\n<a href=\"https://youtu.be/sDv4f4s2SB8\" rel=\"noopener noreferrer\" target=\"_blank\"><em>Gradient Descent, Step-by-Step</em></a>.</span>\n<span class=\"paragraph\">A neural network has many parameters. To fit them, two tools are necessary.\nThe <strong>chain rule</strong> gives the derivative of a function that is built from other functions.\n<strong>Gradient descent</strong> uses these derivatives to walk downhill on the loss, one step at a time.\nPrevious notebook: <code>01_neural_network_basics.py</code>. Next notebook: <code>03_backpropagation.py</code>, which combines both tools.</span>\n<span class=\"paragraph\"><strong>Color language used throughout:</strong> <span style=\"color:#6c5b7b\"><strong>purple = observed data</strong></span> \u00b7\n<span style=\"color:#2a9d8f\"><strong>green = first function / the line</strong></span> \u00b7\n<span style=\"color:#F18F01\"><strong>orange = second function / the loss curve</strong></span> \u00b7\n<span style=\"color:#e4572e\"><strong>red = current value and its tangent (slope)</strong></span> \u00b7\n<span style=\"color:#999\"><strong>gray = earlier steps</strong></span></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "66d8f889912eb7f78ef1fd64a06766d8",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "f01c73650d3b988fa9a67ab76be0334d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-the-chain-rule-derivatives-of-linked-functions\">1. The chain rule: derivatives of linked functions</h2>\n<span class=\"paragraph\">The video starts with two lines. Weight predicts height, and height predicts shoe size:</span>\n<marimo-tex class=\"arithmatex\">||[\\text{Height} = 2 \\times \\text{Weight}, \\qquad \\text{Shoe Size} = \\tfrac14 \\times \\text{Height}||]</marimo-tex><span class=\"paragraph\">A one-unit increase in weight gives a two-unit increase in height. A one-unit increase in height gives a \u00bc-unit increase in shoe size.\nHeight <strong>links</strong> weight to shoe size, so the derivatives multiply:</span>\n<marimo-tex class=\"arithmatex\">||[\\frac{d\\,\\text{Shoe Size}}{d\\,\\text{Weight}} = \\frac{d\\,\\text{Shoe Size}}{d\\,\\text{Height}} \\times \\frac{d\\,\\text{Height}}{d\\,\\text{Weight}} = \\tfrac14 \\times 2 = \\tfrac12||]</marimo-tex><span class=\"paragraph\">This product is the essence of the chain rule. It also works for curves.\nThe second example: <marimo-tex class=\"arithmatex\">||(\\text{Hunger} = \\text{Time}^2 + \\tfrac12||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(\\text{Craves Ice Cream} = (\\text{Hunger})^{1/2}||)</marimo-tex>.\nThen <marimo-tex class=\"arithmatex\">||(\\frac{d\\,\\text{Craves}}{d\\,\\text{Time}} = \\frac{1}{2\\sqrt{\\text{Hunger}}} \\times 2\\,\\text{Time} = \\frac{\\text{Time}}{\\sqrt{\\text{Time}^2 + \\frac12}}||)</marimo-tex>.</span>\n<span class=\"paragraph\"><strong>Drag the red handle</strong> on the input axis of the left graph. The value flows through the green function into the middle and then through the orange function.\nEach graph shows the tangent (red) at the current point. The box on the right multiplies the two slopes.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "b79149b913fa35b78670adcc40c2feb5",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": "d122ac704cc81a1f79fab7e85a6b76b5",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='PKri-0' random-id='24c58f99-94f7-f296-37bb-61468ef057e2'><marimo-radio data-initial-value='&quot;Weight \u2192 Height \u2192 Shoe Size&quot;' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eexample from the video&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-options='&#91;&quot;Weight \u2192 Height \u2192 Shoe Size&quot;,&quot;Time \u2192 Hunger \u2192 Craves Ice Cream&quot;,&quot;Intercept \u2192 Residual \u2192 Residual\u00b2&quot;&#93;' data-inline='true' data-disabled='false'></marimo-radio></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": "52663ec069c27a5b2903a88af9811f39",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "87371a8ef8df7cbf2014ff8e929e4801",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Python check: the composed function <marimo-tex class=\"arithmatex\">||(f_2(f_1(x))||)</marimo-tex> is differentiated <strong>numerically</strong> at <marimo-tex class=\"arithmatex\">||(x = 1.00||)</marimo-tex>, without the chain rule: slope = <strong>0.500</strong>. It agrees with the product of the two tangent slopes.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": "f6c4542e09e58058e5b08b76f600755c",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eIn the shoe-size example, drag the handle anywhere. The product stays &#92;u003cstrong&#92;u003e2 \u00d7 \u00bc = 0.5&#92;u003c/strong&#92;u003e, because both functions are straight lines.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSwitch to the ice-cream example. Near Time = 0 the craving barely changes; at Time = 2 the slope is close to 1. Compare with &#92;u003cmarimo-tex class=&#92;&quot;arithmatex&#92;&quot;&#92;u003e||(&#92;&#92;text{Time} / &#92;&#92;sqrt{&#92;&#92;text{Time}^2 + 1/2}||)&#92;u003c/marimo-tex&#92;u003e.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSwitch to the residual example and drag the intercept to the point where the product is &#92;u003cstrong&#92;u003e0&#92;u003c/strong&#92;u003e. That is the best intercept (section 2).&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "d9592c86f30b70ff3729c499786ecdd3",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"the-stuff-inside-trick-and-the-squared-residual\">The \"stuff inside\" trick and the squared residual</h3>\n<span class=\"paragraph\">Usually, one equation is \"jammed\" into the other: <marimo-tex class=\"arithmatex\">||(\\text{Craves} = \\sqrt{\\text{Time}^2 + \\tfrac12}||)</marimo-tex>.\nPut parentheses around the <strong>stuff inside</strong> and apply the chain rule to \"outer function of the stuff inside\".</span>\n<span class=\"paragraph\">The last example of the video fits a line <marimo-tex class=\"arithmatex\">||(\\text{Height} = \\text{intercept} + 1 \\times \\text{Weight}||)</marimo-tex> to <strong>one</strong> person, and only the intercept can change.\nThe residual links the intercept to the squared residual:</span>\n<marimo-tex class=\"arithmatex\">||[\\frac{d\\,\\text{Residual}^2}{d\\,\\text{intercept}} = \\frac{d\\,\\text{Residual}^2}{d\\,\\text{Residual}} \\times \\frac{d\\,\\text{Residual}}{d\\,\\text{intercept}} = 2 \\times \\text{Residual} \\times (-1) = -2\\,(\\text{Observed} - (\\text{intercept} + 1 \\times \\text{Weight}))||]</marimo-tex><span class=\"paragraph\">The derivative of the residual is <marimo-tex class=\"arithmatex\">||(-1||)</marimo-tex>: the residual <marimo-tex class=\"arithmatex\">||(\\text{Observed} - \\text{intercept} - 1 \\times \\text{Weight}||)</marimo-tex> falls by one for each unit of intercept.\nSetting the derivative to 0 gives the best intercept. The video shows the person only on screen and finds <strong>intercept = 1</strong>.\nThis notebook uses the reconstructed person <strong>Weight = 2, Height = 3</strong>, which gives the same answer: <marimo-tex class=\"arithmatex\">||(-2(3 - \\text{intercept} - 2) = 0 \\Rightarrow \\text{intercept} = 1||)</marimo-tex>.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": "328a7afe06c8c21e6b1000134a2bb149",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"2-gradient-descent-for-one-parameter-the-intercept\">2. Gradient descent for one parameter: the intercept</h2>\n<span class=\"paragraph\">The gradient descent video uses three people (weight, height): <strong>(0.5, 1.4)</strong>, <strong>(2.3, 1.9)</strong> and <strong>(2.9, 3.2)</strong>.\nThe slope is fixed at the least-squares value <strong>0.64</strong>. Only the intercept is fitted. The loss is the <strong>sum of squared residuals</strong> (SSR):</span>\n<marimo-tex class=\"arithmatex\">||[\\text{SSR} = \\big(1.4 - (\\text{intercept} + 0.64 \\times 0.5)\\big)^2 + \\big(1.9 - (\\text{intercept} + 0.64 \\times 2.3)\\big)^2 + \\big(3.2 - (\\text{intercept} + 0.64 \\times 2.9)\\big)^2||]</marimo-tex><span class=\"paragraph\">The chain rule gives the derivative of each part, <marimo-tex class=\"arithmatex\">||(-2 \\times (\\text{residual})||)</marimo-tex>, so</span>\n<marimo-tex class=\"arithmatex\">||[\\frac{d\\,\\text{SSR}}{d\\,\\text{intercept}} = -2\\big(1.4 - (\\text{intercept} + 0.32)\\big) - 2\\big(1.9 - (\\text{intercept} + 1.472)\\big) - 2\\big(3.2 - (\\text{intercept} + 1.856)\\big)||]</marimo-tex><span class=\"paragraph\">One step of gradient descent:</span>\n<marimo-tex class=\"arithmatex\">||[\\text{Step Size} = \\text{Slope} \\times \\text{Learning Rate}, \\qquad \\text{New Intercept} = \\text{Old Intercept} - \\text{Step Size}||]</marimo-tex><span class=\"paragraph\">It stops when the step size is smaller than <strong>0.001</strong>, or after <strong>1000</strong> steps.\nLeast squares would solve <marimo-tex class=\"arithmatex\">||(d\\,\\text{SSR}/d\\,\\text{intercept} = 0||)</marimo-tex> directly. Gradient descent is useful because it also works when that equation cannot be solved.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "emfo",
+      "code_hash": "f1e5c7ab2ec0054e48d4f83a5cefac86",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Hstk",
+      "code_hash": "2943746074835bd05ead690ec0eabd60",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='Hstk-0' random-id='fcf56728-9712-c514-bd7e-f70681ea6c23'><marimo-slider data-initial-value='2' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003elearning rate&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='7' data-step='1' data-steps='&#91;0.01,0.03,0.1,0.2,0.3,0.33,0.35,0.4&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='Hstk-1' random-id='8d492742-24e4-f4cb-7c02-860659aa9bb1'><marimo-slider data-initial-value='0.0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003einitial intercept&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='-1.0' data-stop='3.0' data-step='0.25' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nWHF",
+      "code_hash": "e1817c44f991081951d5f5bfe4489b99",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "iLit",
+      "code_hash": "71365c714e9e8ced7e576782131b920b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>First steps</strong> (learning rate 0.1; 8 steps in total)</span></span><marimo-ui-element object-id='iLit-0' random-id='92a525a4-5751-6f0e-d36e-b329dbd9221f'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;step&#92;&quot;:0,&#92;&quot;intercept&#92;&quot;:0.0,&#92;&quot;slope of SSR curve&#92;&quot;:-5.704,&#92;&quot;step size&#92;&quot;:-0.5704},{&#92;&quot;step&#92;&quot;:1,&#92;&quot;intercept&#92;&quot;:0.5704,&#92;&quot;slope of SSR curve&#92;&quot;:-2.2816,&#92;&quot;step size&#92;&quot;:-0.22816},{&#92;&quot;step&#92;&quot;:2,&#92;&quot;intercept&#92;&quot;:0.7986,&#92;&quot;slope of SSR curve&#92;&quot;:-0.9126,&#92;&quot;step size&#92;&quot;:-0.09126},{&#92;&quot;step&#92;&quot;:3,&#92;&quot;intercept&#92;&quot;:0.8898,&#92;&quot;slope of SSR curve&#92;&quot;:-0.3651,&#92;&quot;step size&#92;&quot;:-0.03651},{&#92;&quot;step&#92;&quot;:4,&#92;&quot;intercept&#92;&quot;:0.9263,&#92;&quot;slope of SSR curve&#92;&quot;:-0.146,&#92;&quot;step size&#92;&quot;:-0.0146},{&#92;&quot;step&#92;&quot;:5,&#92;&quot;intercept&#92;&quot;:0.9409,&#92;&quot;slope of SSR curve&#92;&quot;:-0.0584,&#92;&quot;step size&#92;&quot;:-0.00584},{&#92;&quot;step&#92;&quot;:6,&#92;&quot;intercept&#92;&quot;:0.9468,&#92;&quot;slope of SSR curve&#92;&quot;:-0.0234,&#92;&quot;step size&#92;&quot;:-0.00234},{&#92;&quot;step&#92;&quot;:7,&#92;&quot;intercept&#92;&quot;:0.9491,&#92;&quot;slope of SSR curve&#92;&quot;:-0.0093,&#92;&quot;step size&#92;&quot;:-0.00093},{&#92;&quot;step&#92;&quot;:8,&#92;&quot;intercept&#92;&quot;:0.95,&#92;&quot;slope of SSR curve&#92;&quot;:-0.0037,&#92;&quot;step size&#92;&quot;:-0.00037}&#93;&quot;' data-total-rows='9' data-total-columns='4' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='12' data-field-types='&#91;&#91;&quot;step&quot;,&#91;&quot;integer&quot;,&quot;int64&quot;&#93;&#93;,&#91;&quot;intercept&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;slope of SSR curve&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;step size&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='true' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ZHCJ",
+      "code_hash": "2d29380ac955c5b6cc1e92ec12bbf7a1",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eLearning rate &#92;u003cstrong&#92;u003e0.1&#92;u003c/strong&#92;u003e, start at &#92;u003cstrong&#92;u003e0&#92;u003c/strong&#92;u003e: step through. The video&#x27;s numbers appear: slope &#92;u003cstrong&#92;u003e\u22125.7&#92;u003c/strong&#92;u003e, intercept &#92;u003cstrong&#92;u003e0.57&#92;u003c/strong&#92;u003e, then &#92;u003cstrong&#92;u003e0.8&#92;u003c/strong&#92;u003e, &#92;u003cstrong&#92;u003e0.89&#92;u003c/strong&#92;u003e, &#92;u003cstrong&#92;u003e0.92&#92;u003c/strong&#92;u003e, &#92;u003cstrong&#92;u003e0.94&#92;u003c/strong&#92;u003e, &#92;u003cstrong&#92;u003e0.95&#92;u003c/strong&#92;u003e. Big steps far away, baby steps close to the bottom.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eLearning rate &#92;u003cstrong&#92;u003e0.01&#92;u003c/strong&#92;u003e: the steps are tiny. Gradient descent needs many more steps to reach 0.95.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eLearning rate &#92;u003cstrong&#92;u003e0.3&#92;u003c/strong&#92;u003e: the intercept jumps over the minimum and back. At &#92;u003cstrong&#92;u003e0.35&#92;u003c/strong&#92;u003e each jump is bigger than the last: gradient descent &#92;u003cstrong&#92;u003ediverges&#92;u003c/strong&#92;u003e. (For this curve, the limit is 1/3.)&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ROlb",
+      "code_hash": "26d6632bb3859dc4def3e7f21fbe57bd",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"predict-the-next-intercept\">Predict the next intercept</h3>\n<span class=\"paragraph\">Use the stepper above to go to any step (learning rate and start as you like). Then compute the next intercept by hand from the caption:\n<marimo-tex class=\"arithmatex\">||(\\text{New Intercept} = \\text{Old Intercept} - \\text{Slope} \\times \\text{Learning Rate}||)</marimo-tex>. Lock in the guess to compare.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "qnkX",
+      "code_hash": "2f36368dbbbe91121684954840c85552",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='qnkX-0' random-id='656dc4c3-5bf6-450f-920c-9a2f4266379b'><marimo-number data-initial-value='0.0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003enext intercept&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='-1000000.0' data-stop='1000000.0' data-step='0.001' data-debounce='false' data-full-width='false' data-disabled='false'></marimo-number></marimo-ui-element><marimo-ui-element object-id='qnkX-1' random-id='28d4cf89-9874-38ca-1561-c795b15b0702'><marimo-button data-initial-value='0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eLock in guess&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;neutral&quot;' data-disabled='false' data-full-width='false'></marimo-button></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TqIu",
+      "code_hash": "d8d85b9c49a202c52888270eafe9a8ca",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Current step 0, intercept 0.000. Make a guess for step 1, then lock it in.</em></span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Vxnm",
+      "code_hash": "169fb7616038fc76414483f4e5d0122c",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"3-two-parameters-intercept-and-slope\">3. Two parameters: intercept and slope</h2>\n<span class=\"paragraph\">Now gradient descent fits the intercept <strong>and</strong> the slope. Each part of the SSR gets two derivatives.\nFor the derivative with respect to the slope, the chain rule gives <marimo-tex class=\"arithmatex\">||(-\\text{Weight}||)</marimo-tex> as the inner derivative (the intercept is a constant):</span>\n<marimo-tex class=\"arithmatex\">||[\\frac{\\partial\\,\\text{SSR}}{\\partial\\,\\text{intercept}} = \\sum_i -2\\,\\big(\\text{Height}_i - (\\text{intercept} + \\text{slope} \\times \\text{Weight}_i)\\big)||]</marimo-tex><marimo-tex class=\"arithmatex\">||[\\frac{\\partial\\,\\text{SSR}}{\\partial\\,\\text{slope}} = \\sum_i -2 \\times \\textbf{Weight}_i\\,\\big(\\text{Height}_i - (\\text{intercept} + \\text{slope} \\times \\text{Weight}_i)\\big)||]</marimo-tex><span class=\"paragraph\">Two or more derivatives of the same function form a <strong>gradient</strong>. Gradient descent steps against the gradient, hence the name.\nThe video starts at intercept 0, slope 1, with learning rate <strong>0.01</strong>. The learning rate 0.1 from section 2 does not work here.\nThe valley floor is very flat, so with learning rate 0.01 steps of 0.001 occur long before the minimum (at about (0.86, 0.68)).\nThis section therefore uses the \"or smaller\" option of the video: the minimum step size is <strong>0.00001</strong>.</span>\n<span class=\"paragraph\">The map shows the SSR for each (intercept, slope) pair: darker means lower. <strong>Click on the map</strong> to choose a different start point. Then press play.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "DnEU",
+      "code_hash": "fd689299fb6f1490eac30d8be3d5adb1",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ulZA",
+      "code_hash": "4ee7ac5ee54055d85e654c912a197be6",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='ulZA-0' random-id='84eb9985-3c15-fd45-3820-c00825cca573'><marimo-slider data-initial-value='2' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003elearning rate&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='7' data-step='1' data-steps='&#91;0.001,0.003,0.01,0.03,0.05,0.06,0.065,0.1&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='ulZA-1' random-id='c9f9ecdc-eefd-789a-dd66-acb03bd6bf67'><marimo-checkbox data-initial-value='false' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003estochastic: use 1 random person per step (gradient \u00d7 3)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-disabled='false'></marimo-checkbox></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ecfG",
+      "code_hash": "8687e1c6e6ab2336919cebe18f0a1651",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Pvdt",
+      "code_hash": "421658a90b95efb8bb35a8933712c42b",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "ZBYS",
+      "code_hash": "44aba18b10f87b17b6b3de568faee8c9",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aLJB",
+      "code_hash": "a5e7f6c638875fc95f7825672edb4a5d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">First step from (0.00, 1.00): gradient = (-1.60, -0.80), step sizes = (-0.0160, -0.0080), new (intercept, slope) = (<strong>0.0160</strong>, <strong>1.0080</strong>).</span></span><div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;608&quot;' data-label='&quot;steps&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;0.948&quot;' data-label='&quot;final intercept&quot;' data-caption='&quot;least squares 0.95&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;0.641&quot;' data-label='&quot;final slope&quot;' data-caption='&quot;least squares 0.64&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><marimo-stat data-value='&quot;step size &#92;u003c 1e-05&quot;' data-label='&quot;stopped because&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat></div></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nHfw",
+      "code_hash": "4a96f90eb34194f5d63bc97513a8a72d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eLearning rate &#92;u003cstrong&#92;u003e0.01&#92;u003c/strong&#92;u003e from (0, 1): press play. The path first runs down the steep side of the valley, then follows the flat valley floor to \u271a = (0.95, 0.64).&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eLearning rate &#92;u003cstrong&#92;u003e0.1&#92;u003c/strong&#92;u003e: the path leaves the map within a few steps. This is why the video changes to 0.01 for two parameters.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eLearning rate &#92;u003cstrong&#92;u003e0.06&#92;u003c/strong&#92;u003e: it zigzags across the valley but still arrives. Between 0.06 and 0.065 lies the edge of divergence.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eTick &#92;u003cstrong&#92;u003estochastic&#92;u003c/strong&#92;u003e: every step uses one random person. The path is noisy and does not settle exactly on \u271a with a fixed learning rate, but each step is 3\u00d7 cheaper.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "xXTn",
+      "code_hash": "dd8af6524e0541dfd6c86e283bb44ba0",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"4-the-algorithm-and-stochastic-gradient-descent\">4. The algorithm, and stochastic gradient descent</h2>\n<ol>\n<li>Take the derivative of the loss function for each parameter in it: the <strong>gradient</strong>.</li>\n<li>Pick random values for the parameters.</li>\n<li>Plug the parameter values into the derivatives (the gradient).</li>\n<li>Calculate the step sizes: <marimo-tex class=\"arithmatex\">||(\\text{Step Size} = \\text{Slope} \\times \\text{Learning Rate}||)</marimo-tex>.</li>\n<li>Calculate the new parameters: <marimo-tex class=\"arithmatex\">||(\\text{New Parameter} = \\text{Old Parameter} - \\text{Step Size}||)</marimo-tex>.</li>\n</ol>\n<span class=\"paragraph\">Go back to step 3 until all step sizes are very small (for example &lt; 0.001) or the maximum number of steps (for example 1000) is reached.\nThe SSR is only one loss function. With a different loss, the algorithm stays the same.\nIn practice, the learning rate can also start large and get smaller at each step.</span>\n<span class=\"paragraph\">With millions of data points, each derivative is expensive. <strong>Stochastic gradient descent</strong> uses a randomly selected subset of the data at each step.\nThe checkbox in section 3 shows the extreme case: a subset of one.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "AjVT",
+      "code_hash": "08223c7a8be78cddcbbdbdfdedf8d3ca",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"5-quiz\">5. Quiz</h2></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "pHFh",
+      "code_hash": "881557acf6123eb45b4fbc30eeb54d3f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='pHFh-16' random-id='c534bdf8-ac7d-c946-385b-bfbaf9d46c59'><marimo-dict data-initial-value='{&quot;q1&quot;:&#91;&#93;,&quot;q2&quot;:&#91;&#93;,&quot;q3&quot;:&#91;&#93;,&quot;q4&quot;:&#91;&#93;,&quot;q5&quot;:&#91;&#93;,&quot;q6&quot;:&#91;&#93;,&quot;q7&quot;:&#91;&#93;,&quot;q8&quot;:&#91;&#93;}' data-label='null' data-element-ids='{&quot;pHFh-8&quot;:&quot;q1&quot;,&quot;pHFh-9&quot;:&quot;q2&quot;,&quot;pHFh-10&quot;:&quot;q3&quot;,&quot;pHFh-11&quot;:&quot;q4&quot;,&quot;pHFh-12&quot;:&quot;q5&quot;,&quot;pHFh-13&quot;:&quot;q6&quot;,&quot;pHFh-14&quot;:&quot;q7&quot;,&quot;pHFh-15&quot;:&quot;q8&quot;}'><marimo-json-output data-json-data='{&quot;q1&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-8&#x27; random-id=&#x27;20840c6c-b2db-0861-2235-60a82829a0c9&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eHeight = 2 \u00d7 Weight and Shoe Size = \u00bc \u00d7 Height. d Shoe Size / d Weight = ?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;2.25&amp;quot;,&amp;quot;0.5&amp;quot;,&amp;quot;8&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q2&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-9&#x27; random-id=&#x27;d20ba757-43c4-ab9c-ccda-8d1770950df3&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eThe chain rule says d y / d x through a link u is\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;dy/du + du/dx&amp;quot;,&amp;quot;dy/du \u00d7 du/dx&amp;quot;,&amp;quot;dy/du \u00f7 du/dx&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q3&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-10&#x27; random-id=&#x27;4c1cf5c0-9735-74df-7046-2b3d2116211c&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003ed (Residual\u00b2) / d intercept, with Residual = Observed \u2212 (intercept + 1 \u00d7 Weight), is\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;2 \u00d7 Residual&amp;quot;,&amp;quot;\u22122 \u00d7 Residual&amp;quot;,&amp;quot;\u22121&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q4&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-11&#x27; random-id=&#x27;72bc3053-45c8-a3ca-858b-d7c5f41780db&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eIntercept 0.57, slope of the curve \u22122.3, learning rate 0.1. New intercept?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;0.34&amp;quot;,&amp;quot;0.80&amp;quot;,&amp;quot;2.87&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q5&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-12&#x27; random-id=&#x27;aa45daca-60b7-3bf2-53c3-387a72140fe1&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWhy does gradient descent take big steps far from the minimum?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the learning rate grows&amp;quot;,&amp;quot;the slope of the loss is far from 0 there&amp;quot;,&amp;quot;it picks steps at random&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q6&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-13&#x27; random-id=&#x27;a2e7cf65-161b-8b7e-5395-194b274ce0b4&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eSlope 0.009 and learning rate 0.1: what does gradient descent do?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;it stops, because the step size 0.0009 &amp;#92;u003c 0.001&amp;quot;,&amp;quot;it takes a step of 0.009&amp;quot;,&amp;quot;it doubles the learning rate&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q7&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-14&#x27; random-id=&#x27;ef494a47-64a2-d787-10b8-b122a9f8e952&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWith a learning rate that is too big\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the steps overshoot and can diverge&amp;quot;,&amp;quot;it converges faster, always&amp;quot;,&amp;quot;nothing changes&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q8&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-15&#x27; random-id=&#x27;72421b36-7f32-d3e0-ad71-ad010c6fe29d&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eStochastic gradient descent\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;adds random noise to the parameters&amp;quot;,&amp;quot;uses a random subset of the data at each step&amp;quot;,&amp;quot;uses a random learning rate&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;}' data-value-types='&quot;python&quot;' data-name='&quot;dictionary&quot;'></marimo-json-output></marimo-dict></marimo-ui-element><marimo-ui-element object-id='pHFh-17' random-id='d7fc6e3c-71f5-cf31-18b0-02835e40c0cc'><marimo-switch data-initial-value='false' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ereveal answers&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-disabled='false'></marimo-switch></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "NCOB",
+      "code_hash": "4a27aaa31470d9a7c130b70c31b33521",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;0 / 8&quot;' data-label='&quot;score&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Flip <strong>reveal answers</strong> to see the correct ones.</em></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aqbW",
+      "code_hash": "63f96e8be68a32fd304830fce36592cd",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"recap\">Recap</h2>\n<table>\n<thead>\n<tr>\n<th>idea</th>\n<th>formula</th>\n<th>video example</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>chain rule</td>\n<td><marimo-tex class=\"arithmatex\">||(\\frac{dy}{dx} = \\frac{dy}{du} \\times \\frac{du}{dx}||)</marimo-tex></td>\n<td><marimo-tex class=\"arithmatex\">||(\\tfrac14 \\times 2 = \\tfrac12||)</marimo-tex> (shoe size per weight)</td>\n</tr>\n<tr>\n<td>\"stuff inside\"</td>\n<td><marimo-tex class=\"arithmatex\">||(\\frac{d}{dx} g(\\text{inside}) = g'(\\text{inside}) \\times \\frac{d\\,\\text{inside}}{dx}||)</marimo-tex></td>\n<td><marimo-tex class=\"arithmatex\">||(\\sqrt{\\text{Time}^2 + \\tfrac12}||)</marimo-tex></td>\n</tr>\n<tr>\n<td>squared residual</td>\n<td><marimo-tex class=\"arithmatex\">||(\\frac{d\\,\\text{Residual}^2}{d\\,\\text{intercept}} = 2\\,\\text{Residual} \\times (-1)||)</marimo-tex></td>\n<td>best intercept = 1</td>\n</tr>\n<tr>\n<td>step size</td>\n<td><marimo-tex class=\"arithmatex\">||(\\text{Slope} \\times \\text{Learning Rate}||)</marimo-tex></td>\n<td><marimo-tex class=\"arithmatex\">||(-5.7 \\times 0.1 = -0.57||)</marimo-tex></td>\n</tr>\n<tr>\n<td>update</td>\n<td><marimo-tex class=\"arithmatex\">||(\\text{New} = \\text{Old} - \\text{Step Size}||)</marimo-tex></td>\n<td>0 \u2192 0.57 \u2192 0.8 \u2192 0.89 \u2192 0.92 \u2192 0.94 \u2192 0.95</td>\n</tr>\n<tr>\n<td>stop</td>\n<td>step size &lt; 0.001 or 1000 steps</td>\n<td></td>\n</tr>\n<tr>\n<td>gradient</td>\n<td>all partial derivatives of the loss</td>\n<td>(\u2202SSR/\u2202intercept, \u2202SSR/\u2202slope)</td>\n</tr>\n<tr>\n<td>learning rate</td>\n<td>too small: slow; too big: overshoot or diverge</td>\n<td>0.1 for 1 parameter, 0.01 for 2</td>\n</tr>\n<tr>\n<td>stochastic GD</td>\n<td>random subset of the data per step</td>\n<td>for millions of data points</td>\n</tr>\n</tbody>\n</table></span>"
+          }
+        }
+      ],
+      "console": []
+    }
+  ]
+}

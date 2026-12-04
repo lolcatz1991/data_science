@@ -34,7 +34,7 @@ def title(mo):
     | <span style="color:#f59e0b">■ amber</span> | people / area that **fit the evidence** $E$ ("meek and tidy soul") |
     | <span style="color:#e4572e">■ red</span> | the **posterior** $P(H\mid E)$, the number we want |
 
-    *(The neighbouring `bayesian_statistics.py` notebook covers Bayesian regression. This one stays with the basic picture: one hypothesis, one piece of evidence, one square.)*
+    *(The `probabilistic_models/bayesian_statistics.py` notebook covers Bayesian regression. This one stays with the basic picture: one hypothesis, one piece of evidence, one square.)*
     """),
     ])
     return

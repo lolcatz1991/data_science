@@ -1,0 +1,678 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": "3197e6b8832a3dc1f4895e062c6d306c"
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "c90da1286958032cfc9499bd3daa68dd",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "f5fc07d62cfca37aa5bdf304e73461ec",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"transformers-one-matrix-at-a-time-an-explorable-lesson\">Transformers, one matrix at a time: an explorable lesson</h1></span><iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/zxQyTK8quyY\" title=\"StatQuest: Transformer Neural Networks\" frameborder=\"0\" allowfullscreen></iframe><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Based on seven StatQuest videos by Josh Starmer:\n<a href=\"https://youtu.be/zxQyTK8quyY\" rel=\"noopener noreferrer\" target=\"_blank\">Transformer Neural Networks</a> \u00b7\n<a href=\"https://youtu.be/bQ5BoolX9Ag\" rel=\"noopener noreferrer\" target=\"_blank\">Decoder-Only Transformers</a> \u00b7\n<a href=\"https://youtu.be/GDN649X_acE\" rel=\"noopener noreferrer\" target=\"_blank\">Encoder-Only Transformers (like BERT) for RAG</a> \u00b7\n<a href=\"https://youtu.be/L35fFDpwIM4\" rel=\"noopener noreferrer\" target=\"_blank\">Tensors for Neural Networks</a> \u00b7\n<a href=\"https://youtu.be/ZTt9gsGcdDo\" rel=\"noopener noreferrer\" target=\"_blank\">Essential Matrix Algebra for Neural Networks</a> \u00b7\n<a href=\"https://youtu.be/KphmOJnLAdI\" rel=\"noopener noreferrer\" target=\"_blank\">The matrix math behind transformers</a> \u00b7\n<a href=\"https://youtu.be/C9QSpl5nmrY\" rel=\"noopener noreferrer\" target=\"_blank\">Coding a ChatGPT-like Transformer from scratch in PyTorch</a>.</span>\n<span class=\"paragraph\">A transformer turns tokens into numbers (<strong>word embedding</strong>), adds word order (<strong>positional encoding</strong>),\nlets every token look at the other tokens (<strong>self-attention</strong>) and keeps the original numbers with <strong>residual connections</strong>.\nAll of it is matrix multiplication. Previous notebook: <code>07_word_embeddings_seq2seq_attention.py</code> (embeddings, seq2seq, the first attention).\nNext notebook: <code>09_reinforcement_learning_and_rlhf.py</code> (how a model like ChatGPT is tuned after this pre-training).</span>\n<span class=\"paragraph\"><strong>Color language used throughout:</strong> <span style=\"color:#6c5b7b\"><strong>purple = tokens and attention weights</strong></span> \u00b7\n<span style=\"color:#F18F01\"><strong>orange = queries / positive numbers</strong></span> \u00b7\n<span style=\"color:#2E86AB\"><strong>blue = keys / negative numbers</strong></span> \u00b7\n<span style=\"color:#2a9d8f\"><strong>green = values</strong></span> \u00b7\n<span style=\"color:#e4572e\"><strong>red = the selected item / the mask</strong></span> \u00b7\n<span style=\"color:#999\"><strong>gray = masked out</strong></span></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "197abef79073d0909c9837e83a1e4005",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "31688b6a991776eca00c077ab9bcfe2e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"0-tensors-and-the-matrix-algebra-a-transformer-needs-v26-v27\">0. Tensors and the matrix algebra a transformer needs (v26, v27)</h2>\n<span class=\"paragraph\"><strong>Tensors</strong> (machine-learning meaning) are containers for the input data, the weights and the biases.\nThe names only change: a scalar is a <strong>0-dimensional</strong> tensor, an array is <strong>1-dimensional</strong>, a matrix is <strong>2-dimensional</strong>, video is <strong>n-dimensional</strong>.\nTwo things make tensors more than arrays: they run fast on <strong>GPUs / TPUs</strong>, and they do <strong>automatic differentiation</strong>, so backpropagation needs no hand-written derivatives.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "0448ed9656b9ed57ace9222ed7734f1b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><table>\n<thead>\n<tr>\n<th>tensor</th>\n<th>shape</th>\n<th>dimensions</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>drug dose <code>torch.tensor(0.5)</code></td>\n<td><code>()</code></td>\n<td>0</td>\n</tr>\n<tr>\n<td>petal and sepal width</td>\n<td><code>(2,)</code></td>\n<td>1</td>\n</tr>\n<tr>\n<td>6 \u00d7 6 black-and-white image</td>\n<td><code>(6, 6)</code></td>\n<td>2</td>\n</tr>\n<tr>\n<td>10 frames of 256 \u00d7 256 color video</td>\n<td><code>(10, 3, 256, 256)</code></td>\n<td>4</td>\n</tr>\n</tbody>\n</table>\n<span class=\"paragraph\">Automatic differentiation: for <marimo-tex class=\"arithmatex\">||(y = (0.5\\,w)^2||)</marimo-tex> at <marimo-tex class=\"arithmatex\">||(w = -2.5||)</marimo-tex>, <code>y.backward()</code> gives <marimo-tex class=\"arithmatex\">||(dy/dw||)</marimo-tex> = <strong>-1.250</strong> (by hand: <marimo-tex class=\"arithmatex\">||(2 \\cdot 0.25 \\cdot w = -1.25||)</marimo-tex>).</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": "2783a5772d9bee3c5d3c41b90f60eed1",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"matrix-multiplication-combining-linear-transformations\">Matrix multiplication = combining linear transformations</h3>\n<span class=\"paragraph\">Taylor Swift turns the stage 180\u00b0, then 90\u00b0 clockwise. Squatch's seat is at <marimo-tex class=\"arithmatex\">||((2, 1)||)</marimo-tex>.\nEach turn is a <strong>linear transformation</strong>: put the old coordinates in a <strong>row matrix</strong> <marimo-tex class=\"arithmatex\">||(a||)</marimo-tex> (1 \u00d7 2) and the coefficients of each equation in one <strong>column</strong> of <marimo-tex class=\"arithmatex\">||(W||)</marimo-tex> (2 \u00d7 2).\nMultiplication goes <strong>row by column</strong>. Multiplying the two transformation matrices first gives one combined matrix that does both turns.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": "4a3882a34c5184bdcd5315cb2110d9ad",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='Xref-0' random-id='e3ff0500-c33d-0e0a-499d-ba33627dcc49'><marimo-slider data-initial-value='2' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eseat x&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='-3' data-stop='3' data-step='0.5' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='Xref-1' random-id='444960e9-e829-a894-6463-630bf46fdb42'><marimo-slider data-initial-value='1' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eseat y&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='-3' data-stop='3' data-step='0.5' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "eafebff930780f26430f77fd536f8a00",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": "a61621f69b2b43decdc616c016fae03b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-mime-renderer data-mime='&quot;application/vnd.vegalite.v6+json&quot;' data-data='&quot;{&#92;n  &#92;&quot;&#36;schema&#92;&quot;: &#92;&quot;https://vega.github.io/schema/vega-lite/v6.4.1.json&#92;&quot;,&#92;n  &#92;&quot;config&#92;&quot;: {&#92;n    &#92;&quot;view&#92;&quot;: {&#92;n      &#92;&quot;continuousHeight&#92;&quot;: 300,&#92;n      &#92;&quot;continuousWidth&#92;&quot;: 300&#92;n    }&#92;n  },&#92;n  &#92;&quot;data&#92;&quot;: {&#92;n    &#92;&quot;name&#92;&quot;: &#92;&quot;data-57312dd351283fd3f2f0b4e2ded96aef&#92;&quot;&#92;n  },&#92;n  &#92;&quot;datasets&#92;&quot;: {&#92;n    &#92;&quot;data-57312dd351283fd3f2f0b4e2ded96aef&#92;&quot;: &#91;&#92;n      {&#92;n        &#92;&quot;seat&#92;&quot;: &#92;&quot;original&#92;&quot;,&#92;n        &#92;&quot;x&#92;&quot;: 2.0,&#92;n        &#92;&quot;y&#92;&quot;: 1.0&#92;n      },&#92;n      {&#92;n        &#92;&quot;seat&#92;&quot;: &#92;&quot;after 180\u00b0&#92;&quot;,&#92;n        &#92;&quot;x&#92;&quot;: -2.0,&#92;n        &#92;&quot;y&#92;&quot;: -1.0&#92;n      },&#92;n      {&#92;n        &#92;&quot;seat&#92;&quot;: &#92;&quot;after 180\u00b0 then 90\u00b0&#92;&quot;,&#92;n        &#92;&quot;x&#92;&quot;: -1.0,&#92;n        &#92;&quot;y&#92;&quot;: 2.0&#92;n      }&#92;n    &#93;&#92;n  },&#92;n  &#92;&quot;encoding&#92;&quot;: {&#92;n    &#92;&quot;color&#92;&quot;: {&#92;n      &#92;&quot;field&#92;&quot;: &#92;&quot;seat&#92;&quot;,&#92;n      &#92;&quot;scale&#92;&quot;: {&#92;n        &#92;&quot;domain&#92;&quot;: &#91;&#92;n          &#92;&quot;original&#92;&quot;,&#92;n          &#92;&quot;after 180\u00b0&#92;&quot;,&#92;n          &#92;&quot;after 180\u00b0 then 90\u00b0&#92;&quot;&#92;n        &#93;,&#92;n        &#92;&quot;range&#92;&quot;: &#91;&#92;n          &#92;&quot;#999999&#92;&quot;,&#92;n          &#92;&quot;#2E86AB&#92;&quot;,&#92;n          &#92;&quot;#e4572e&#92;&quot;&#92;n        &#93;&#92;n      },&#92;n      &#92;&quot;type&#92;&quot;: &#92;&quot;nominal&#92;&quot;&#92;n    },&#92;n    &#92;&quot;x&#92;&quot;: {&#92;n      &#92;&quot;field&#92;&quot;: &#92;&quot;x&#92;&quot;,&#92;n      &#92;&quot;scale&#92;&quot;: {&#92;n        &#92;&quot;domain&#92;&quot;: &#91;&#92;n          -3.5,&#92;n          3.5&#92;n        &#93;&#92;n      },&#92;n      &#92;&quot;type&#92;&quot;: &#92;&quot;quantitative&#92;&quot;&#92;n    },&#92;n    &#92;&quot;y&#92;&quot;: {&#92;n      &#92;&quot;field&#92;&quot;: &#92;&quot;y&#92;&quot;,&#92;n      &#92;&quot;scale&#92;&quot;: {&#92;n        &#92;&quot;domain&#92;&quot;: &#91;&#92;n          -3.5,&#92;n          3.5&#92;n        &#93;&#92;n      },&#92;n      &#92;&quot;type&#92;&quot;: &#92;&quot;quantitative&#92;&quot;&#92;n    }&#92;n  },&#92;n  &#92;&quot;height&#92;&quot;: 260,&#92;n  &#92;&quot;mark&#92;&quot;: {&#92;n    &#92;&quot;size&#92;&quot;: 220,&#92;n    &#92;&quot;type&#92;&quot;: &#92;&quot;circle&#92;&quot;&#92;n  },&#92;n  &#92;&quot;title&#92;&quot;: &#92;&quot;Squatch&#x27;s seat (stage at the origin)&#92;&quot;,&#92;n  &#92;&quot;usermeta&#92;&quot;: {&#92;n    &#92;&quot;embedOptions&#92;&quot;: {}&#92;n  },&#92;n  &#92;&quot;width&#92;&quot;: 280&#92;n}&quot;'></marimo-mime-renderer><div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><div style='display:inline-block;text-align:center;margin:0 6px'><b>a</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>2.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>1.00</td></tr></table></div> \u00d7 <div style='display:inline-block;text-align:center;margin:0 6px'><b>W\u2081\u2088\u2080</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-1.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.00</td></tr><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-1.00</td></tr></table></div> \u00d7 <div style='display:inline-block;text-align:center;margin:0 6px'><b>W\u2089\u2080</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-1.00</td></tr><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>1.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.00</td></tr></table></div> = <div style='display:inline-block;text-align:center;margin:0 6px'><b>new seat</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-1.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>2.00</td></tr></table></div><div style='display:inline-block;text-align:center;margin:0 6px'><b>a</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>2.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>1.00</td></tr></table></div> \u00d7 <div style='display:inline-block;text-align:center;margin:0 6px'><b>W\u2081\u2088\u2080 W\u2089\u2080 (combined)</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>1.00</td></tr><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-1.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.00</td></tr></table></div> = <div style='display:inline-block;text-align:center;margin:0 6px'><b>same seat</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-1.00</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>2.00</td></tr></table></div><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Shapes: (1 \u00d7 2)(2 \u00d7 2) = (1 \u00d7 2). The number of <strong>columns</strong> of the first matrix must equal the number of <strong>rows</strong> of the second. To swap the order, transpose everything: <marimo-tex class=\"arithmatex\">||(W^T a^T = b^T||)</marimo-tex>.</span></span></div></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "785c7cd674e6791d00c6b24b973172cc",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"a-layer-of-a-neural-network-is-the-same-thing-textrelua-w_1-b_1\">A layer of a neural network is the same thing: <marimo-tex class=\"arithmatex\">||(\\text{ReLU}(a W_1 + b_1)||)</marimo-tex></h3>\n<span class=\"paragraph\">The iris network from v27 multiplies the petal width by \u22122.5 and \u22121.5 and the sepal width by 0.6 and 0.4, then adds the biases 1.6 and 0.7.\nPyTorch's <code>nn.Linear</code> documents this as <marimo-tex class=\"arithmatex\">||(y = xA^T + b||)</marimo-tex>: it stores the weights in <strong>rows</strong>, so it transposes them.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": "2f2fc7a32bfe938fb09d5e3d50a4b111",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='Kclp-0' random-id='f84aef6a-732a-52c9-3e2b-d4f43dcb4b20'><marimo-slider data-initial-value='0.5' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003epetal width&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='1' data-step='0.05' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='Kclp-1' random-id='4d6a1195-8796-8030-85d7-59163fb00038'><marimo-slider data-initial-value='0.4' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003esepal width&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='1' data-step='0.05' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "emfo",
+      "code_hash": "3f550c593e1fd882520ba9e408b9b908",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display:inline-block;text-align:center;margin:0 6px'><b>a (1\u00d72)</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.50</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.40</td></tr></table></div> \u00d7 <div style='display:inline-block;text-align:center;margin:0 6px'><b>W\u2081 (2\u00d72)</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'>petal</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-2.50</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-1.50</td></tr><tr><td style='font-size:11px;opacity:.7;text-align:right'>sepal</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.60</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.40</td></tr></table></div> = <div style='display:inline-block;text-align:center;margin:0 6px'><b>aW\u2081</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-1.01</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>-0.59</td></tr></table></div> + <div style='display:inline-block;text-align:center;margin:0 6px'><b>b\u2081</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>1.60</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.70</td></tr></table></div> \u2192 ReLU \u2192 <div style='display:inline-block;text-align:center;margin:0 6px'><b>hidden</b><table style='border-collapse:collapse;font-family:monospace'><tr><td style='font-size:11px;opacity:.7;text-align:right'></td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.59</td><td style='padding:2px 6px;border:1px solid rgba(128,128,128,.35)'>0.11</td></tr></table></div><p>With 0.5 and 0.4 the video gets \u22121.0, \u22120.6, then 0.6 and 0.1. The next layer is another $W_2$, $b_2$ (its numbers are only on screen in the video).</p>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Hstk",
+      "code_hash": "3acb483b1d7f7c91ce8cb8bf60146190",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-word-embedding-and-positional-encoding-v20-v21-v33\">1. Word embedding and positional encoding (v20, v21, v33)</h2>\n<span class=\"paragraph\"><strong>Word embedding</strong> is a tiny network with one input per token and identity activation functions. A one-hot row times the weight matrix picks out one row: the token's embedding values.\nIn v20, <em>let's</em> becomes 1.87, 0.09 and <em>go</em> becomes \u22120.78, 0.27.</span>\n<span class=\"paragraph\">Embeddings ignore order: <em>Squatch eats pizza</em> and <em>pizza eats Squatch</em> contain the same numbers. <strong>Positional encoding</strong> adds a value from a sine or cosine <strong>squiggle</strong> to every embedding value:</span>\n<marimo-tex class=\"arithmatex\">||[PE_{(pos,\\,2i)} = \\sin\\!\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right), \\qquad PE_{(pos,\\,2i+1)} = \\cos\\!\\left(\\frac{pos}{10000^{2i/d_{model}}}\\right)||]</marimo-tex><span class=\"paragraph\"><marimo-tex class=\"arithmatex\">||(pos||)</marimo-tex> is the token position (0, 1, 2, \u2026), <marimo-tex class=\"arithmatex\">||(i||)</marimo-tex> the index of the sine\u2013cosine pair, and <marimo-tex class=\"arithmatex\">||(d_{model}||)</marimo-tex> the number of embedding values per token.\nLater pairs have wider squiggles, so even if one value repeats, the whole vector is unique for each position.</span>\n<span class=\"paragraph\"><strong>Drag the red (A) and purple (B) markers</strong> on the heatmap or on the squiggles.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nWHF",
+      "code_hash": "0a67ef573b22f25d545218b37dbd6220",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "iLit",
+      "code_hash": "10e36fd43e84cccafa4173501a4b9019",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='iLit-0' random-id='190c3c36-413a-def4-e502-c768ade17f55'><marimo-slider data-initial-value='4' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ed_model (values per token)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='2' data-stop='32' data-step='2' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='iLit-1' random-id='ca992492-2c90-2b69-9b2e-96648072fb95'><marimo-slider data-initial-value='12' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003emax_len (positions)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='4' data-stop='24' data-step='1' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ZHCJ",
+      "code_hash": "fbb145c91339c5113aca9077dddd32e0",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "ROlb",
+      "code_hash": "48fba8df7bf5d2a3af2fb858c67c855e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Same word, two positions.</strong> The word <em>pizza</em> (one fixed, reconstructed embedding) at position A = 0 and B = 2: distance between the two encoded vectors = <strong>1.68</strong>, cosine similarity = <strong>0.975</strong>. Without positional encoding the distance would be 0.</span></span><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Word order.</strong> First four encoded values per token (embeddings are random stand-ins):</span></span><marimo-ui-element object-id='ROlb-0' random-id='61fcd63d-c6fd-642d-b594-72afe06b6e82'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;position&#92;&quot;:0,&#92;&quot;Squatch eats pizza&#92;&quot;:&#92;&quot;Squatch: &#91;2.04, -1.56, 0.42, 0.43&#93;&#92;&quot;,&#92;&quot;pizza eats Squatch&#92;&quot;:&#92;&quot;pizza: &#91;-0.87, 4.32, 0.23, 0.65&#93;&#92;&quot;},{&#92;&quot;position&#92;&quot;:1,&#92;&quot;Squatch eats pizza&#92;&quot;:&#92;&quot;eats: &#91;0.39, 0.32, -2.01, 0.77&#93;&#92;&quot;,&#92;&quot;pizza eats Squatch&#92;&quot;:&#92;&quot;eats: &#91;0.39, 0.32, -2.01, 0.77&#93;&#92;&quot;},{&#92;&quot;position&#92;&quot;:2,&#92;&quot;Squatch eats pizza&#92;&quot;:&#92;&quot;pizza: &#91;0.04, 2.91, 0.25, 0.65&#93;&#92;&quot;,&#92;&quot;pizza eats Squatch&#92;&quot;:&#92;&quot;Squatch: &#91;2.95, -2.97, 0.44, 0.43&#93;&#92;&quot;}&#93;&quot;' data-total-rows='3' data-total-columns='3' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;position&quot;,&#91;&quot;integer&quot;,&quot;int64&quot;&#93;&#93;,&#91;&quot;Squatch eats pizza&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;pizza eats Squatch&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "qnkX",
+      "code_hash": "ec51f454fc7bb92f14d96f040302a7e2",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003ePut A on position 0 with d_model = 4: the vector is &#92;u003cstrong&#92;u003e&#91;0, 1, 0, 1&#93;&#92;u003c/strong&#92;u003e, the values v33 computes by hand (sin 0 = 0, cos 0 = 1).&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSet d_model = 2 and max_len = 24. Drag B until its first value nearly equals A&#x27;s: with only one squiggle pair, positions can look alike. Increase d_model and the wide squiggles separate them again.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eIn the table, &#92;u003cem&#92;u003eeats&#92;u003c/em&#92;u003e has identical numbers in both sentences, but &#92;u003cem&#92;u003eSquatch&#92;u003c/em&#92;u003e and &#92;u003cem&#92;u003epizza&#92;u003c/em&#92;u003e change: the encoding follows the position, not the word.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TqIu",
+      "code_hash": "8f329b48ed46d4e0ff80e6aed2fc65a0",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"2-self-attention-as-matrix-math-one-step-at-a-time-v28\">2. Self-attention as matrix math, one step at a time (v28)</h2>\n<span class=\"paragraph\">v28 translates <strong><SOS> Let's go</strong> with <marimo-tex class=\"arithmatex\">||(d_{model} = 2||)</marimo-tex>. After embedding and positional encoding, every token is one row of <marimo-tex class=\"arithmatex\">||(X||)</marimo-tex> (3 \u00d7 2). Then</span>\n<marimo-tex class=\"arithmatex\">||[\\text{Attention}(Q, K, V) = \\text{softmax}\\!\\left(\\frac{QK^T}{\\sqrt{d_k}} + M\\right) V, \\qquad Q = XW_q,\\; K = XW_k,\\; V = XW_v||]</marimo-tex><ul>\n<li><marimo-tex class=\"arithmatex\">||(QK^T||)</marimo-tex> holds every <strong>dot-product similarity</strong> between a query and a key. <marimo-tex class=\"arithmatex\">||(K||)</marimo-tex> is transposed so that row <em>i</em> of <marimo-tex class=\"arithmatex\">||(Q||)</marimo-tex> meets the key of token <em>j</em> as a column.</li>\n<li><marimo-tex class=\"arithmatex\">||(\\sqrt{d_k}||)</marimo-tex> scales the similarities (<marimo-tex class=\"arithmatex\">||(d_k = 2||)</marimo-tex> here).</li>\n<li>The <strong>mask</strong> <marimo-tex class=\"arithmatex\">||(M||)</marimo-tex> adds 0 where a token may look and <marimo-tex class=\"arithmatex\">||(-\\infty||)</marimo-tex> where it would peek at a later token. The encoder uses no mask; the decoder uses it.</li>\n<li><strong>softmax</strong> turns each row into percentages that sum to 1; multiplying by <marimo-tex class=\"arithmatex\">||(V||)</marimo-tex> mixes the value rows by those percentages.</li>\n</ul>\n<span class=\"paragraph\">The video labels the weights <marimo-tex class=\"arithmatex\">||(W^T||)</marimo-tex> because PyTorch stores them transposed; below they are shown in the orientation that multiplies directly.</span>\n<span class=\"paragraph\"><em>Reconstructed numbers:</em> the transcript gives <marimo-tex class=\"arithmatex\">||(X_{SOS} = [1.16, 0.23]||)</marimo-tex> and the query weights <marimo-tex class=\"arithmatex\">||([2.22, 0.17]||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||([0.41, -0.51]||)</marimo-tex>.\nThe other rows of <marimo-tex class=\"arithmatex\">||(X||)</marimo-tex> and the key and value weights were rebuilt so that the stated results come out: <marimo-tex class=\"arithmatex\">||(q_{SOS} = [2.61, 0.36]||)</marimo-tex>,\nsimilarities <strong>\u22124.49, 2.05, \u221227.4</strong>, scaled range <strong>5.01 \u2026 \u221266.2</strong>, softmax <strong>1 %, 99 %, 0 %</strong> and first attention value <strong>1.54</strong>.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Vxnm",
+      "code_hash": "f7198b36499ea6e44d9ce8107548107a",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "DnEU",
+      "code_hash": "bb0cd59b00c426dd5e6496aa68cd0c35",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ulZA",
+      "code_hash": "d949084e2f304f6297007145f265b951",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='ulZA-0' random-id='ee40f7a2-2099-3b8b-77ce-595297df50f1'><marimo-switch data-initial-value='false' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003euse the decoder&#x27;s mask (masked self-attention)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-disabled='false'></marimo-switch></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ecfG",
+      "code_hash": "515a6b0e80be7679b945389c3549279e",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "Pvdt",
+      "code_hash": "8744c1a5e9aab3b4e1fd5800aad0c70d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Predict, then reveal.</strong> Without the mask, row 1 of the softmax is 1 %, 99 %, 0 %. With the mask, what share of its attention does <strong><SOS></strong> give to itself?</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ZBYS",
+      "code_hash": "ad5d43ed827cbfd986002891cf7b2310",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='ZBYS-0' random-id='056c50da-315f-5820-0ea8-5892fcaee58c'><marimo-slider data-initial-value='50' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eyour guess: % &#92;u003cSOS&#92;u003e \u2192 itself (masked)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='100' data-step='1' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='ZBYS-1' random-id='d935f5a2-02b0-3685-ad44-aa0557294ad3'><marimo-button data-initial-value='0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eLock in guess&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;neutral&quot;' data-disabled='false' data-full-width='false'></marimo-button></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aLJB",
+      "code_hash": "fde0358629b680dcb1355cde21b51d53",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Make a guess, then lock it in.</em></span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nHfw",
+      "code_hash": "b611e9e415260d73183ac4d344dc1cdb",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Cross-check with PyTorch tensors (<code>masked_fill(mask, -1e9)</code> as in v33): identical to the numpy stepper with the mask: <strong>True</strong>.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "xXTn",
+      "code_hash": "134792b4f2e73b5ad363d67535e9fc15",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eStep to &#92;u003cstrong&#92;u003eQ K\u1d40&#92;u003c/strong&#92;u003e and check the shapes: (3\u00d72)(2\u00d73) = (3\u00d73), one similarity for every pair of tokens.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eStep to &#92;u003cstrong&#92;u003esoftmax&#92;u003c/strong&#92;u003e and flip the mask switch. With the mask the upper triangle becomes 0 %, so no token can use a later token. This is how training on a whole known sentence at once stays honest.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eStep to &#92;u003cstrong&#92;u003eattention&#92;u003c/strong&#92;u003e: each output row is close to the value row of the token with the highest percentage. The unmasked rows are almost all &#92;u003cem&#92;u003elet&#x27;s&#92;u003c/em&#92;u003e.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "AjVT",
+      "code_hash": "8c257b9141aec256cce40cc0fa8f3066",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"3-masked-self-attention-in-a-decoder-only-transformer-v21\">3. Masked self-attention in a decoder-only transformer (v21)</h2>\n<span class=\"paragraph\">ChatGPT is a <strong>decoder-only</strong> transformer: one unit encodes the prompt <strong>and</strong> generates the answer, and it always uses <strong>masked</strong> self-attention, on the prompt and on the output.\nThe prompt is <em>What is StatQuest?</em>, then <strong><EOS></strong> starts the answer <em>awesome</em>.</span>\n<span class=\"paragraph\">v21 states three similarities: is\u00b7is = <strong>5.9</strong>, is\u00b7what = <strong>\u221225.7</strong>, what\u00b7what = <strong>\u221212.4</strong>, and the values for <em>what</em> are <strong>\u22122.9, \u22121.3</strong>. v21 does not scale by <marimo-tex class=\"arithmatex\">||(\\sqrt{d_k}||)</marimo-tex>. The other scores and values are reconstructed.</span>\n<span class=\"paragraph\"><strong>Drag any cell up or down</strong> to change its raw score <marimo-tex class=\"arithmatex\">||(q_i \\cdot k_j||)</marimo-tex>. <strong>Click a row label</strong> to choose the query. The arcs show where the selected token looks.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "pHFh",
+      "code_hash": "b222e3ee09ab6201f13881e133430032",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "NCOB",
+      "code_hash": "37ed89cf2516966e59e867a9ff24be5c",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "aqbW",
+      "code_hash": "f06e7a95155aa9b2c8dfbaf67e37e4d6",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Selected query <strong>is</strong>: attention output = 1.00\u00b7v(is) = <strong>[1.20, 2.40]</strong> \u00b7 total weight on <em>later</em> tokens, summed over all rows: <strong>0.00</strong></span></span><marimo-ui-element object-id='aqbW-0' random-id='3c352d7a-408f-31df-1f62-2bce0ae4623a'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;token&#92;&quot;:&#92;&quot;what&#92;&quot;,&#92;&quot;value v (green, reconstructed)&#92;&quot;:&#92;&quot;&#91;-2.9, -1.3&#93;&#92;&quot;,&#92;&quot;attention output&#92;&quot;:&#92;&quot;&#91;-2.90, -1.30&#93;&#92;&quot;},{&#92;&quot;token&#92;&quot;:&#92;&quot;is&#92;&quot;,&#92;&quot;value v (green, reconstructed)&#92;&quot;:&#92;&quot;&#91;1.2, 2.4&#93;&#92;&quot;,&#92;&quot;attention output&#92;&quot;:&#92;&quot;&#91;1.20, 2.40&#93;&#92;&quot;},{&#92;&quot;token&#92;&quot;:&#92;&quot;StatQuest&#92;&quot;,&#92;&quot;value v (green, reconstructed)&#92;&quot;:&#92;&quot;&#91;-1.8, 0.6&#93;&#92;&quot;,&#92;&quot;attention output&#92;&quot;:&#92;&quot;&#91;-1.61, 0.71&#93;&#92;&quot;},{&#92;&quot;token&#92;&quot;:&#92;&quot;&#92;u003cEOS&#92;u003e&#92;&quot;,&#92;&quot;value v (green, reconstructed)&#92;&quot;:&#92;&quot;&#91;0.4, -2.0&#93;&#92;&quot;,&#92;&quot;attention output&#92;&quot;:&#92;&quot;&#91;-1.82, 0.13&#93;&#92;&quot;},{&#92;&quot;token&#92;&quot;:&#92;&quot;awesome&#92;&quot;,&#92;&quot;value v (green, reconstructed)&#92;&quot;:&#92;&quot;&#91;2.5, 1.1&#93;&#92;&quot;,&#92;&quot;attention output&#92;&quot;:&#92;&quot;&#91;0.15, -1.17&#93;&#92;&quot;}&#93;&quot;' data-total-rows='5' data-total-columns='3' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;token&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;value v (green, reconstructed)&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;attention output&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TRpd",
+      "code_hash": "6143b4700f36cf58b98472928573a386",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eSelect &#92;u003cstrong&#92;u003ewhat&#92;u003c/strong&#92;u003e: with the mask its only score is \u221212.4, the softmax gives 100 %, and the output is its own value &#92;u003cstrong&#92;u003e&#91;\u22122.9, \u22121.3&#93;&#92;u003c/strong&#92;u003e, as in v21.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSelect &#92;u003cstrong&#92;u003eis&#92;u003c/strong&#92;u003e: 5.9 against \u221225.7 gives 100 % / 0 %. Drag the &#92;u003cem&#92;u003ewhat&#92;u003c/em&#92;u003e cell up to about 5 and watch the arc to &#92;u003cem&#92;u003ewhat&#92;u003c/em&#92;u003e grow.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eUntick &#92;u003cstrong&#92;u003emask&#92;u003c/strong&#92;u003e: &#92;u003cem&#92;u003elater&#92;u003c/em&#92;u003e tokens now get weight and the &#92;&quot;peek&#92;&quot; total rises above 0. During generation those tokens do not exist yet, so a model trained without the mask would cheat.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eTick &#92;u003cstrong&#92;u003escale by \u221ad_k&#92;u003c/strong&#92;u003e: the same scores give softer percentages.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TXez",
+      "code_hash": "7b9733f5674f130d889e20d475a56fee",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"three-kinds-of-transformer-v20-v21-v22\">Three kinds of transformer (v20, v21, v22)</h3>\n<table>\n<thead>\n<tr>\n<th></th>\n<th>encoder\u2013decoder (v20, v28)</th>\n<th>decoder-only, e.g. ChatGPT (v21, v33)</th>\n<th>encoder-only, e.g. BERT (v22)</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>units</td>\n<td>encoder for the input, decoder for the output</td>\n<td>one unit for prompt and answer</td>\n<td>encoder only</td>\n</tr>\n<tr>\n<td>attention</td>\n<td>self-attention in the encoder; masked self-attention + <strong>encoder\u2013decoder attention</strong> in the decoder</td>\n<td><strong>masked</strong> self-attention everywhere</td>\n<td>self-attention (no mask)</td>\n</tr>\n<tr>\n<td>encoder\u2013decoder attention</td>\n<td><marimo-tex class=\"arithmatex\">||(Q||)</marimo-tex> from the decoder, <marimo-tex class=\"arithmatex\">||(K||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(V||)</marimo-tex> from the encoder output</td>\n<td>\u2013</td>\n<td>\u2013</td>\n</tr>\n<tr>\n<td>output</td>\n<td>translation: <em>Let's go</em> \u2192 <em>Vamos <EOS></em></td>\n<td>next token: <em>What is StatQuest <EOS></em> \u2192 <em>awesome <EOS></em></td>\n<td><strong>context-aware embeddings</strong> for clustering, classification, RAG</td>\n</tr>\n<tr>\n<td>start of decoding</td>\n<td><SOS> or <EOS></td>\n<td><EOS> after the prompt</td>\n<td>\u2013</td>\n</tr>\n</tbody>\n</table>\n<span class=\"paragraph\">During training, the decoder of v28 gets the known output (<em><SOS> vamos</em>) as input at once. This is <strong>teacher forcing</strong>. The mask keeps <SOS> from seeing <em>vamos</em>:\nthe scaled similarity between them (\u22120.12 / \u221a2 = \u22120.08) is replaced with \u2212\u221e.\nAfter attention, a <strong>fully connected layer</strong> maps the 2 values per token to one output per vocabulary token, and a softmax picks the next token.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "dNNg",
+      "code_hash": "a88565d578e7ab6c60db2268ea801a91",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"4-encoder-only-transformers-and-rag-v22\">4. Encoder-only transformers and RAG (v22)</h2>\n<span class=\"paragraph\">An encoder-only transformer combines word embedding, positional encoding and (unmasked) self-attention. The result is a <strong>context-aware embedding</strong> for every token.\nAveraging them gives one vector per sentence or document. Similar documents get similar vectors, so a question can <strong>retrieve</strong> the closest chunks.\nThis is <strong>retrieval-augmented generation (RAG)</strong>: split documents into chunks, embed each chunk, embed the prompt, return the chunks with the highest <strong>cosine similarity</strong></span>\n<marimo-tex class=\"arithmatex\">||[\\cos(a, b) = \\frac{a \\cdot b}{\\lVert a \\rVert\\, \\lVert b \\rVert}||]</marimo-tex><span class=\"paragraph\">(the dot product from attention, scaled to lie between \u22121 and 1).</span>\n<span class=\"paragraph\">The embeddings below are built from scratch, with no training by backpropagation: word vectors come from a word co-occurrence count over the small corpus (factorized with SVD),\nthen one self-attention pass with <marimo-tex class=\"arithmatex\">||(Q = K = V = X||)</marimo-tex> (plus positional encoding and a residual connection) mixes in the context, and the token vectors are averaged.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "yCnT",
+      "code_hash": "ef85d72b56170333c5a6c94e0c07482c",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "wlCL",
+      "code_hash": "abfbf31e21ffe3df1ed2cc23cf0a5911",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='wlCL-0' random-id='bc73bae1-b3b9-de48-a49b-ae49f8202298'><marimo-text data-initial-value='&quot;what is pizza&quot;' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eprompt&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-placeholder='&quot;&quot;' data-kind='&quot;text&quot;' data-full-width='true' data-disabled='false' data-debounce='true'></marimo-text></marimo-ui-element><marimo-ui-element object-id='wlCL-1' random-id='be74f620-d420-2418-5f1b-04f789999004'><marimo-switch data-initial-value='true' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003econtext-aware (self-attention pass)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-disabled='false'></marimo-switch></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "kqZH",
+      "code_hash": "e76fd72528e379ba30dac32533a6bab8",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-mime-renderer data-mime='&quot;application/vnd.vegalite.v6+json&quot;' data-data='&quot;{&#92;n  &#92;&quot;&#36;schema&#92;&quot;: &#92;&quot;https://vega.github.io/schema/vega-lite/v6.4.1.json&#92;&quot;,&#92;n  &#92;&quot;config&#92;&quot;: {&#92;n    &#92;&quot;view&#92;&quot;: {&#92;n      &#92;&quot;continuousHeight&#92;&quot;: 300,&#92;n      &#92;&quot;continuousWidth&#92;&quot;: 300&#92;n    }&#92;n  },&#92;n  &#92;&quot;data&#92;&quot;: {&#92;n    &#92;&quot;name&#92;&quot;: &#92;&quot;data-b018974d8be1f50f7b6d194697dc3291&#92;&quot;&#92;n  },&#92;n  &#92;&quot;datasets&#92;&quot;: {&#92;n    &#92;&quot;data-b018974d8be1f50f7b6d194697dc3291&#92;&quot;: &#91;&#92;n      {&#92;n        &#92;&quot;cosine similarity&#92;&quot;: 0.8521936411402492,&#92;n        &#92;&quot;document&#92;&quot;: &#92;&quot;pizza is great and the pizza tasted good&#92;&quot;,&#92;n        &#92;&quot;retrieved&#92;&quot;: &#92;&quot;top match&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;cosine similarity&#92;&quot;: 0.5113531688964652,&#92;n        &#92;&quot;document&#92;&quot;: &#92;&quot;the pizza came out of the oven and it tasted good&#92;&quot;,&#92;n        &#92;&quot;retrieved&#92;&quot;: &#92;&quot;other&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;cosine similarity&#92;&quot;: 0.6243390959741042,&#92;n        &#92;&quot;document&#92;&quot;: &#92;&quot;squatch eats pizza with cheese every friday&#92;&quot;,&#92;n        &#92;&quot;retrieved&#92;&quot;: &#92;&quot;other&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;cosine similarity&#92;&quot;: 0.1378001614590872,&#92;n        &#92;&quot;document&#92;&quot;: &#92;&quot;transformers use attention to relate words to other words&#92;&quot;,&#92;n        &#92;&quot;retrieved&#92;&quot;: &#92;&quot;other&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;cosine similarity&#92;&quot;: 0.47415045783897447,&#92;n        &#92;&quot;document&#92;&quot;: &#92;&quot;statquest is awesome for learning statistics and neural networks&#92;&quot;,&#92;n        &#92;&quot;retrieved&#92;&quot;: &#92;&quot;other&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;cosine similarity&#92;&quot;: 0.12154769847759421,&#92;n        &#92;&quot;document&#92;&quot;: &#92;&quot;the oven needs cleaning after baking bread&#92;&quot;,&#92;n        &#92;&quot;retrieved&#92;&quot;: &#92;&quot;other&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;cosine similarity&#92;&quot;: 0.036099721088935666,&#92;n        &#92;&quot;document&#92;&quot;: &#92;&quot;neural networks learn weights with backpropagation&#92;&quot;,&#92;n        &#92;&quot;retrieved&#92;&quot;: &#92;&quot;other&#92;&quot;&#92;n      }&#92;n    &#93;&#92;n  },&#92;n  &#92;&quot;encoding&#92;&quot;: {&#92;n    &#92;&quot;color&#92;&quot;: {&#92;n      &#92;&quot;field&#92;&quot;: &#92;&quot;retrieved&#92;&quot;,&#92;n      &#92;&quot;legend&#92;&quot;: null,&#92;n      &#92;&quot;scale&#92;&quot;: {&#92;n        &#92;&quot;domain&#92;&quot;: &#91;&#92;n          &#92;&quot;top match&#92;&quot;,&#92;n          &#92;&quot;other&#92;&quot;&#92;n        &#93;,&#92;n        &#92;&quot;range&#92;&quot;: &#91;&#92;n          &#92;&quot;#e4572e&#92;&quot;,&#92;n          &#92;&quot;#6c5b7b&#92;&quot;&#92;n        &#93;&#92;n      },&#92;n      &#92;&quot;type&#92;&quot;: &#92;&quot;nominal&#92;&quot;&#92;n    },&#92;n    &#92;&quot;tooltip&#92;&quot;: &#91;&#92;n      {&#92;n        &#92;&quot;field&#92;&quot;: &#92;&quot;document&#92;&quot;,&#92;n        &#92;&quot;type&#92;&quot;: &#92;&quot;nominal&#92;&quot;&#92;n      },&#92;n      {&#92;n        &#92;&quot;field&#92;&quot;: &#92;&quot;cosine similarity&#92;&quot;,&#92;n        &#92;&quot;format&#92;&quot;: &#92;&quot;.3f&#92;&quot;,&#92;n        &#92;&quot;type&#92;&quot;: &#92;&quot;quantitative&#92;&quot;&#92;n      }&#92;n    &#93;,&#92;n    &#92;&quot;x&#92;&quot;: {&#92;n      &#92;&quot;field&#92;&quot;: &#92;&quot;cosine similarity&#92;&quot;,&#92;n      &#92;&quot;scale&#92;&quot;: {&#92;n        &#92;&quot;domain&#92;&quot;: &#91;&#92;n          -1,&#92;n          1&#92;n        &#93;&#92;n      },&#92;n      &#92;&quot;type&#92;&quot;: &#92;&quot;quantitative&#92;&quot;&#92;n    },&#92;n    &#92;&quot;y&#92;&quot;: {&#92;n      &#92;&quot;axis&#92;&quot;: {&#92;n        &#92;&quot;labelLimit&#92;&quot;: 420&#92;n      },&#92;n      &#92;&quot;field&#92;&quot;: &#92;&quot;document&#92;&quot;,&#92;n      &#92;&quot;sort&#92;&quot;: &#92;&quot;-x&#92;&quot;,&#92;n      &#92;&quot;title&#92;&quot;: null,&#92;n      &#92;&quot;type&#92;&quot;: &#92;&quot;nominal&#92;&quot;&#92;n    }&#92;n  },&#92;n  &#92;&quot;height&#92;&quot;: 230,&#92;n  &#92;&quot;mark&#92;&quot;: {&#92;n    &#92;&quot;type&#92;&quot;: &#92;&quot;bar&#92;&quot;&#92;n  },&#92;n  &#92;&quot;title&#92;&quot;: &#92;&quot;Cosine similarity between the prompt and each document chunk&#92;&quot;,&#92;n  &#92;&quot;usermeta&#92;&quot;: {&#92;n    &#92;&quot;embedOptions&#92;&quot;: {}&#92;n  },&#92;n  &#92;&quot;width&#92;&quot;: &#92;&quot;container&#92;&quot;&#92;n}&quot;'></marimo-mime-renderer><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Words used from the prompt: is, pizza \u00b7 retrieved chunk: <strong>pizza is great and the pizza tasted good</strong> \u00b7 word-level check: cos(great, awesome) = <strong>0.76</strong>, cos(great, oven) = <strong>0.20</strong> (similar words, similar vectors).</span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "wAgl",
+      "code_hash": "18be2e9c3c92fc9c2be2edd2b3df12cc",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eThe default prompt is v22&#x27;s &#92;u003cstrong&#92;u003ewhat is pizza&#92;u003c/strong&#92;u003e: a pizza chunk wins.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eType &#92;u003cstrong&#92;u003ewhen is the oven cleaning&#92;u003c/strong&#92;u003e or &#92;u003cstrong&#92;u003ewhat is backpropagation&#92;u003c/strong&#92;u003e: different chunks win, although no chunk repeats the prompt exactly.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eType &#92;u003cstrong&#92;u003eis statquest awesome&#92;u003c/strong&#92;u003e, then &#92;u003cstrong&#92;u003estatquest is awesome&#92;u003c/strong&#92;u003e: with the context switch on the vectors differ a little (positions change the attention mix); a real BERT model learns much stronger context effects.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "rEll",
+      "code_hash": "05fde084a469b71ddd4e21f066d41582",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"5-coding-a-chatgpt-like-transformer-in-pytorch-v33\">5. Coding a ChatGPT-like transformer in PyTorch (v33)</h2>\n<span class=\"paragraph\">The training data teaches two prompts the same answer:</span>\n<table>\n<thead>\n<tr>\n<th>input tokens</th>\n<th>labels (the next token for every input token)</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>what is statquest <EOS> awesome</td>\n<td>is statquest <EOS> awesome <EOS></td>\n</tr>\n<tr>\n<td>statquest is what <EOS> awesome</td>\n<td>is what <EOS> awesome <EOS></td>\n</tr>\n</tbody>\n</table>\n<span class=\"paragraph\">Every input token must predict the next one, so the labels are the inputs shifted by one place. The model uses <marimo-tex class=\"arithmatex\">||(d_{model} = 2||)</marimo-tex> and <code>max_len = 6</code>.\nThe classes below follow v33 line by line. v33 makes the top class a <code>LightningModule</code>; here it is a plain <code>nn.Module</code> with an explicit training loop.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "dGlV",
+      "code_hash": "b131d06602d4d7c0908fcb283d9ced87",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "SdmI",
+      "code_hash": "6bd4c959c750b7a5fed76daa88945409",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lgWD",
+      "code_hash": "d9c039ce269833fc258bfe89d5885087",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "yOPj",
+      "code_hash": "2131e3437e08ab6a6df48498f7671f6e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Untrained</strong> model, prompt <em>what is statquest <EOS></em> \u2192 <strong><EOS></strong> (random weights, so a random answer).</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "fwwy",
+      "code_hash": "43ec7d6a924c423559737589deaf5af9",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='fwwy-0' random-id='ece7c0b8-3c64-4f21-c710-e57fd4d95f64'><marimo-slider data-initial-value='30' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eepochs (v33 uses 30)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='5' data-stop='100' data-step='5' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='fwwy-1' random-id='a63b9bf3-4b34-1260-a9ae-3dda9e3118f7'><marimo-button data-initial-value='0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e\u25b6 train the decoder-only transformer&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;neutral&quot;' data-disabled='false' data-full-width='false'></marimo-button></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "LJZf",
+      "code_hash": "8a945f314213b7f6efac85fef6ccf9d2",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Press the button to train (about one second on a laptop CPU).</em></span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "urSm",
+      "code_hash": "1009392e5a7fb1852a070391becaf44d",
+      "outputs": [
+        {
+          "type": "error",
+          "ename": "ancestor-stopped",
+          "evalue": "This cell wasn't run because an ancestor was stopped with `mo.stop`: ",
+          "traceback": [],
+          "code": "_rows = []\nfor _prompt in (\n    [\"what\", \"is\", \"statquest\", \"<EOS>\"],\n    [\"statquest\", \"is\", \"what\", \"<EOS>\"],\n):\n    _rows.append(\n        {\n            \"prompt\": \" \".join(_prompt),\n            \"generated\": \" \".join(\n                generate(\n                    trained_model, [token_to_id[t] for t in _prompt], id_to_token\n                )\n            ),\n        }\n    )\n_chart = (\n    alt.Chart(\n        pd.DataFrame(\n            {\n                \"epoch\": range(1, len(train_losses) + 1),\n                \"cross-entropy loss\": train_losses,\n            }\n        )\n    )\n    .mark_line(color=COLORS[\"sel\"], point=True)\n    .encode(x=\"epoch:Q\", y=\"cross-entropy loss:Q\")\n    .properties(\n        width=\"container\",\n        height=200,\n        title=\"Training loss (mean over the two prompts)\",\n    )\n)\nmo.vstack([_chart, mo.ui.table(pd.DataFrame(_rows), selection=None)])"
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "jxvo",
+      "code_hash": "93cbd1b0ce6dc0e58e816f4267c96c4f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">For reading: the Lightning version from v33 (not executed here; <code>lightning</code> is not a dependency of this notebook).\nThe <code>forward</code> method is the same; Lightning adds the optimizer and training step as methods, and <code>Trainer.fit</code> runs the loop above.</span>\n<div class=\"language-python codehilite\"><pre><span></span><code><span class=\"kn\">import</span><span class=\"w\"> </span><span class=\"nn\">lightning</span><span class=\"w\"> </span><span class=\"k\">as</span><span class=\"w\"> </span><span class=\"nn\">L</span>\n\n<span class=\"k\">class</span><span class=\"w\"> </span><span class=\"nc\">DecoderOnlyTransformer</span><span class=\"p\">(</span><span class=\"n\">L</span><span class=\"o\">.</span><span class=\"n\">LightningModule</span><span class=\"p\">):</span>\n    <span class=\"o\">...</span>  <span class=\"c1\"># __init__ and forward as above</span>\n\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"nf\">configure_optimizers</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">):</span>\n        <span class=\"k\">return</span> <span class=\"n\">Adam</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">parameters</span><span class=\"p\">(),</span> <span class=\"n\">lr</span><span class=\"o\">=</span><span class=\"mf\">0.1</span><span class=\"p\">)</span>\n\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"nf\">training_step</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">,</span> <span class=\"n\">batch</span><span class=\"p\">,</span> <span class=\"n\">batch_idx</span><span class=\"p\">):</span>\n        <span class=\"n\">input_tokens</span><span class=\"p\">,</span> <span class=\"n\">labels</span> <span class=\"o\">=</span> <span class=\"n\">batch</span>\n        <span class=\"n\">output</span> <span class=\"o\">=</span> <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">forward</span><span class=\"p\">(</span><span class=\"n\">input_tokens</span><span class=\"p\">[</span><span class=\"mi\">0</span><span class=\"p\">])</span>\n        <span class=\"n\">loss</span> <span class=\"o\">=</span> <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">loss</span><span class=\"p\">(</span><span class=\"n\">output</span><span class=\"p\">,</span> <span class=\"n\">labels</span><span class=\"p\">[</span><span class=\"mi\">0</span><span class=\"p\">])</span>\n        <span class=\"k\">return</span> <span class=\"n\">loss</span>\n\n<span class=\"n\">model</span> <span class=\"o\">=</span> <span class=\"n\">DecoderOnlyTransformer</span><span class=\"p\">(</span><span class=\"n\">num_tokens</span><span class=\"o\">=</span><span class=\"nb\">len</span><span class=\"p\">(</span><span class=\"n\">token_to_id</span><span class=\"p\">),</span> <span class=\"n\">d_model</span><span class=\"o\">=</span><span class=\"mi\">2</span><span class=\"p\">,</span> <span class=\"n\">max_len</span><span class=\"o\">=</span><span class=\"mi\">6</span><span class=\"p\">)</span>\n<span class=\"n\">trainer</span> <span class=\"o\">=</span> <span class=\"n\">L</span><span class=\"o\">.</span><span class=\"n\">Trainer</span><span class=\"p\">(</span><span class=\"n\">max_epochs</span><span class=\"o\">=</span><span class=\"mi\">30</span><span class=\"p\">)</span>\n<span class=\"n\">trainer</span><span class=\"o\">.</span><span class=\"n\">fit</span><span class=\"p\">(</span><span class=\"n\">model</span><span class=\"p\">,</span> <span class=\"n\">train_dataloaders</span><span class=\"o\">=</span><span class=\"n\">dataloader</span><span class=\"p\">)</span>\n</code></pre></div></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "mWxS",
+      "code_hash": "7f6bff4333a4c9912f5ebd75e9b694cb",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eTrain with 30 epochs: both prompts answer &#92;u003cstrong&#92;u003eawesome &#92;u003cEOS&#92;u003e&#92;u003c/strong&#92;u003e, as in v33.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eTrain with 5 epochs: the loss is still high and the answer can be wrong.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eRead &#92;u003ccode&#92;u003eforward&#92;u003c/code&#92;u003e: the mask is &#92;u003ccode&#92;u003etorch.tril(ones) == 0&#92;u003c/code&#92;u003e, so &#92;u003ccode&#92;u003eTrue&#92;u003c/code&#92;u003e marks the cells that get \u22121e9, the upper triangle from the stepper in section 2.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "CcZR",
+      "code_hash": "96404066d62b6ddb9b6d7273131df888",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"6-quiz\">6. Quiz</h2></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "YWSi",
+      "code_hash": "9115136c4db8010553744b25317c492e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='YWSi-16' random-id='4d00e831-b5fb-9dfd-9e06-e73b2c239253'><marimo-dict data-initial-value='{&quot;q1&quot;:&#91;&#93;,&quot;q2&quot;:&#91;&#93;,&quot;q3&quot;:&#91;&#93;,&quot;q4&quot;:&#91;&#93;,&quot;q5&quot;:&#91;&#93;,&quot;q6&quot;:&#91;&#93;,&quot;q7&quot;:&#91;&#93;,&quot;q8&quot;:&#91;&#93;}' data-label='null' data-element-ids='{&quot;YWSi-8&quot;:&quot;q1&quot;,&quot;YWSi-9&quot;:&quot;q2&quot;,&quot;YWSi-10&quot;:&quot;q3&quot;,&quot;YWSi-11&quot;:&quot;q4&quot;,&quot;YWSi-12&quot;:&quot;q5&quot;,&quot;YWSi-13&quot;:&quot;q6&quot;,&quot;YWSi-14&quot;:&quot;q7&quot;,&quot;YWSi-15&quot;:&quot;q8&quot;}'><marimo-json-output data-json-data='{&quot;q1&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;YWSi-8&#x27; random-id=&#x27;2b20566d-7a87-d2e4-9691-ef40d6fe63de&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003ePositional encoding is needed because\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;word embeddings ignore word order&amp;quot;,&amp;quot;it makes the vocabulary smaller&amp;quot;,&amp;quot;it replaces attention&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q2&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;YWSi-9&#x27; random-id=&#x27;942751ba-4409-2af9-df46-4d9e5b6c73db&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWith 3 tokens and d_model = 2, the shape of Q K\u1d40 is\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;2 \u00d7 2&amp;quot;,&amp;quot;3 \u00d7 3&amp;quot;,&amp;quot;3 \u00d7 2&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q3&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;YWSi-10&#x27; random-id=&#x27;29b9c56a-0e57-eeb1-781d-3dc77be88401&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eK is transposed in Q K\u1d40 so that\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;each query meets each key in a dot product&amp;quot;,&amp;quot;the softmax is faster&amp;quot;,&amp;quot;the values are hidden&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q4&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;YWSi-11&#x27; random-id=&#x27;837e408c-c297-4d43-d1e7-8448b171cc9b&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eThe mask adds \u2212\u221e to\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the diagonal&amp;quot;,&amp;quot;scores of later tokens&amp;quot;,&amp;quot;scores of earlier tokens&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q5&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;YWSi-12&#x27; random-id=&#x27;3cd303ad-5c8b-e4ef-d07c-47929653795b&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eIn encoder\u2013decoder attention, Q comes from\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the encoder&amp;quot;,&amp;quot;the decoder&amp;quot;,&amp;quot;the fully connected layer&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q6&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;YWSi-13&#x27; random-id=&#x27;2b3dfd37-d74e-062f-80f5-a4d136028623&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eA decoder-only transformer such as ChatGPT uses\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;masked self-attention on the prompt and the output&amp;quot;,&amp;quot;encoder\u2013decoder attention&amp;quot;,&amp;quot;no attention&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q7&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;YWSi-14&#x27; random-id=&#x27;da48d2c3-301f-90f4-42c1-779f2d9f8f99&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eFor RAG, an encoder-only model like BERT provides\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;context-aware embeddings to compare by cosine similarity&amp;quot;,&amp;quot;the generated answer&amp;quot;,&amp;quot;the positional encoding&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q8&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;YWSi-15&#x27; random-id=&#x27;b2e402ea-440d-b0e5-818b-96d7af70aa85&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eResidual connections\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;add the position-encoded values back after attention&amp;quot;,&amp;quot;remove the mask&amp;quot;,&amp;quot;scale by \u221ad_k&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;}' data-value-types='&quot;python&quot;' data-name='&quot;dictionary&quot;'></marimo-json-output></marimo-dict></marimo-ui-element><marimo-ui-element object-id='YWSi-17' random-id='1cabadc4-1d04-8f21-cc4e-328d48d49a55'><marimo-switch data-initial-value='false' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ereveal answers&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-disabled='false'></marimo-switch></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "zlud",
+      "code_hash": "4a27aaa31470d9a7c130b70c31b33521",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;0 / 8&quot;' data-label='&quot;score&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Flip <strong>reveal answers</strong> to see the correct ones.</em></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "tZnO",
+      "code_hash": "7dc1d8db73168e26e1769551a40bdfee",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"recap\">Recap</h2>\n<table>\n<thead>\n<tr>\n<th>step</th>\n<th>matrix form</th>\n<th>shape (n tokens, d values)</th>\n<th>what it does</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>word embedding</td>\n<td>one-hot \u00d7 <marimo-tex class=\"arithmatex\">||(W_E||)</marimo-tex></td>\n<td>(n \u00d7 vocab)(vocab \u00d7 d) \u2192 n \u00d7 d</td>\n<td>token \u2192 numbers</td>\n</tr>\n<tr>\n<td>positional encoding</td>\n<td><marimo-tex class=\"arithmatex\">||(X = \\text{emb} + PE||)</marimo-tex></td>\n<td>n \u00d7 d</td>\n<td>adds word order (sine / cosine squiggles)</td>\n</tr>\n<tr>\n<td>queries, keys, values</td>\n<td><marimo-tex class=\"arithmatex\">||(Q = XW_q||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(K = XW_k||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(V = XW_v||)</marimo-tex></td>\n<td>n \u00d7 d each</td>\n<td>same weights for every token</td>\n</tr>\n<tr>\n<td>similarities</td>\n<td><marimo-tex class=\"arithmatex\">||(QK^T / \\sqrt{d_k}||)</marimo-tex></td>\n<td>n \u00d7 n</td>\n<td>dot product of every query with every key</td>\n</tr>\n<tr>\n<td>mask</td>\n<td><marimo-tex class=\"arithmatex\">||(+M||)</marimo-tex> (0 or \u2212\u221e)</td>\n<td>n \u00d7 n</td>\n<td>no peeking at later tokens (decoder)</td>\n</tr>\n<tr>\n<td>attention</td>\n<td><marimo-tex class=\"arithmatex\">||(\\text{softmax}(\\cdot)\\,V||)</marimo-tex></td>\n<td>n \u00d7 d</td>\n<td>each token = weighted mix of value rows</td>\n</tr>\n<tr>\n<td>residual</td>\n<td><marimo-tex class=\"arithmatex\">||(+X||)</marimo-tex></td>\n<td>n \u00d7 d</td>\n<td>keeps embedding and position information</td>\n</tr>\n<tr>\n<td>output</td>\n<td>fully connected layer + softmax</td>\n<td>n \u00d7 vocab</td>\n<td>next token</td>\n</tr>\n</tbody>\n</table>\n<table>\n<thead>\n<tr>\n<th>model</th>\n<th>attention</th>\n<th>use</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>encoder\u2013decoder</td>\n<td>self-attention, masked self-attention, encoder\u2013decoder attention</td>\n<td>translation (<em>Let's go</em> \u2192 <em>Vamos</em>)</td>\n</tr>\n<tr>\n<td>decoder-only</td>\n<td>masked self-attention</td>\n<td>generation (ChatGPT)</td>\n</tr>\n<tr>\n<td>encoder-only</td>\n<td>self-attention</td>\n<td>context-aware embeddings (BERT, RAG, classification)</td>\n</tr>\n</tbody>\n</table></span>"
+          }
+        }
+      ],
+      "console": []
+    }
+  ]
+}

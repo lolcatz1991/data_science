@@ -1,0 +1,414 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": "3197e6b8832a3dc1f4895e062c6d306c"
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "ede56dae1b56c6c5cb545c32c394dc0b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "809626f18f8a190bda5e219ecd2a193b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"backpropagation-one-derivative-at-a-time-an-explorable-lesson\">Backpropagation, one derivative at a time: an explorable lesson</h1></span><iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/IN2XmBhILt4\" title=\"Neural Networks Pt. 2: Backpropagation Main Ideas\" frameborder=\"0\" allowfullscreen></iframe><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\">Based on five StatQuest videos by Josh Starmer:\n<a href=\"https://youtu.be/IN2XmBhILt4\" rel=\"noopener noreferrer\" target=\"_blank\">Neural Networks Pt. 2: Backpropagation Main Ideas</a>,\n<a href=\"https://youtu.be/iyn2zdALii8\" rel=\"noopener noreferrer\" target=\"_blank\">Backpropagation Details Pt. 1</a>,\n<a href=\"https://youtu.be/GKZoOHXGcLo\" rel=\"noopener noreferrer\" target=\"_blank\">Backpropagation Details Pt. 2</a>,\n<a href=\"https://youtu.be/FHdlXe1bSe4\" rel=\"noopener noreferrer\" target=\"_blank\">The StatQuest Introduction to PyTorch</a> and\n<a href=\"https://youtu.be/khMzi6xPbuM\" rel=\"noopener noreferrer\" target=\"_blank\">Introduction to Coding Neural Networks with PyTorch and Lightning</a>.</span>\n<span class=\"paragraph\">Backpropagation has two main ideas. <strong>One:</strong> use the chain rule to get the derivative of the sum of the squared residuals (SSR) with respect to a parameter.\n<strong>Two:</strong> plug the derivative into gradient descent. This notebook first does that for one parameter (<marimo-tex class=\"arithmatex\">||(b_3||)</marimo-tex>), then for three, then for all seven, and lastly lets PyTorch do it.\nPrevious notebook: <code>02_chain_rule_and_gradient_descent.py</code>. Next: <code>04_softmax_and_cross_entropy.py</code>.</span>\n<span class=\"paragraph\"><strong>Color language used throughout:</strong> <span style=\"color:#888\"><strong>gray = observed data</strong></span> \u00b7\n<span style=\"color:#2E86AB\"><strong>blue = top hidden node curve</strong></span> \u00b7\n<span style=\"color:#F18F01\"><strong>orange = bottom hidden node curve</strong></span> \u00b7\n<span style=\"color:#3BA55C\"><strong>green = the squiggle (prediction)</strong></span> \u00b7\n<span style=\"color:#d6338a\"><strong>pink = SSR curve</strong></span> \u00b7\n<span style=\"color:#e4572e\"><strong>red = current value / residuals</strong></span></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "f7a351105fb09e614e8caa2b613f78a9",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "415dc4ed28b561052c35e05ea1548375",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-the-dosage-network-and-its-last-bias-b_3-main-ideas\">1. The dosage network and its last bias <marimo-tex class=\"arithmatex\">||(b_3||)</marimo-tex> (Main Ideas)</h2>\n<span class=\"paragraph\">Three dosages, scaled from 0 (low) to 1 (high). Only the medium dosage is effective: observed = 0, 1, 0.\nThe network has two hidden nodes with the <strong>softplus</strong> activation <marimo-tex class=\"arithmatex\">||(f(x) = \\log(1 + e^x)||)</marimo-tex>:</span>\n<marimo-tex class=\"arithmatex\">||[\\text{Predicted}_i = w_3 \\, f(w_1 \\cdot \\text{Input}_i + b_1) + w_4 \\, f(w_2 \\cdot \\text{Input}_i + b_2) + b_3||]</marimo-tex><span class=\"paragraph\">with <marimo-tex class=\"arithmatex\">||(w_1 = 3.34||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_1 = -1.43||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_2 = -3.53||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_2 = 0.57||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_3 = -1.22||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_4 = -2.30||)</marimo-tex>.\nBackpropagation conceptually starts at the <strong>back</strong>, so assume all of these are already optimal and only <marimo-tex class=\"arithmatex\">||(b_3||)</marimo-tex> is unknown. Start with <marimo-tex class=\"arithmatex\">||(b_3 = 0||)</marimo-tex>.</span>\n<span class=\"paragraph\">The chain rule links the SSR to <marimo-tex class=\"arithmatex\">||(b_3||)</marimo-tex> through the predicted values:</span>\n<marimo-tex class=\"arithmatex\">||[\\frac{d\\,\\text{SSR}}{d b_3} = \\sum_{i=1}^{n} \\underbrace{-2(\\text{Observed}_i - \\text{Predicted}_i)}_{d\\text{SSR}/d\\text{Predicted}} \\times \\underbrace{1}_{d\\text{Predicted}/d b_3}||]</marimo-tex><span class=\"paragraph\">Gradient descent then uses <marimo-tex class=\"arithmatex\">||(\\text{step size} = \\text{slope} \\times \\text{learning rate}||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(\\text{new } b_3 = \\text{old } b_3 - \\text{step size}||)</marimo-tex>.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "1fae10d3484388fe8280f8e44a317f42",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Predict first.</strong> At <marimo-tex class=\"arithmatex\">||(b_3 = 0||)</marimo-tex> the green squiggle sits around \u22122. How far up must it move?</span></span><div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='lEQa-0' random-id='e6cac4a5-72c2-f10f-b9ba-a644a92a9bd0'><marimo-slider data-initial-value='0.0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eYour guess for the optimal b3&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='-1' data-stop='4' data-step='0.05' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='lEQa-1' random-id='95cbb327-529b-d212-5fac-653aba11bc85'><marimo-button data-initial-value='0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003eLock in guess&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;neutral&quot;' data-disabled='false' data-full-width='false'></marimo-button></marimo-ui-element></div></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": "5ecd0a5ec95ce7a214d7238076129a88",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Lock in a guess to compare with the gradient-descent answer.</em></span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": "e30fb6ac99935b91194197d5b0f43a7a",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "a85cc988eb3f817d0ca84b79134e4b92",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='SFPL-0' random-id='26fcc099-f909-52e8-daf4-63bbb5b16f27'><marimo-slider data-initial-value='2' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003elearning rate&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='6' data-step='1' data-steps='&#91;0.01,0.05,0.1,0.2,0.3,0.33,0.4&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": "a29ebf4cc7c372ffe1d4a743fcf39b7b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "99216ebdef8dc9c36f3eb98403d4197d",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": "a1825bf4c9d445afe4a32c401855cbf6",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Gradient-descent steps up to step 0</strong> (Python, numpy)</span></span><marimo-ui-element object-id='Kclp-0' random-id='8c971a9b-b1f7-88ea-1ac8-4ea971c86246'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;step&#92;&quot;:0,&#92;&quot;b3&#92;&quot;:0.0,&#92;&quot;residuals&#92;&quot;:&#92;&quot;2.60, 2.61, 2.61&#92;&quot;,&#92;&quot;SSR&#92;&quot;:20.424,&#92;&quot;slope&#92;&quot;:-15.655,&#92;&quot;step size&#92;&quot;:-1.566,&#92;&quot;new b3&#92;&quot;:1.566},{&#92;&quot;step&#92;&quot;:1,&#92;&quot;b3&#92;&quot;:1.566,&#92;&quot;residuals&#92;&quot;:&#92;&quot;1.04, 1.04, 1.05&#92;&quot;,&#92;&quot;SSR&#92;&quot;:3.268,&#92;&quot;slope&#92;&quot;:-6.262,&#92;&quot;step size&#92;&quot;:-0.626,&#92;&quot;new b3&#92;&quot;:2.192}&#93;&quot;' data-total-rows='2' data-total-columns='7' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;step&quot;,&#91;&quot;integer&quot;,&quot;int64&quot;&#93;&#93;,&#91;&quot;b3&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;residuals&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;SSR&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;slope&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;step size&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;new b3&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "emfo",
+      "code_hash": "7aadc4c35b7e262f42319a394e079105",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eDrag the red dot to b3 = 0, 1, 2 and 3. The SSR values are the video&#x27;s &#92;u003cstrong&#92;u003e20.4, 7.8, 1.11&#92;u003c/strong&#92;u003e and &#92;u003cstrong&#92;u003e0.46&#92;u003c/strong&#92;u003e.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003ePress &#92;u003cstrong&#92;u003estep \u25b6&#92;u003c/strong&#92;u003e twice. At b3 = 0 the slope is &#92;u003cstrong&#92;u003e\u221215.7&#92;u003c/strong&#92;u003e, the step size &#92;u003cstrong&#92;u003e\u22121.57&#92;u003c/strong&#92;u003e, and b3 goes to &#92;u003cstrong&#92;u003e1.57&#92;u003c/strong&#92;u003e, then &#92;u003cstrong&#92;u003e2.19&#92;u003c/strong&#92;u003e. Keep going until b3 settles at &#92;u003cstrong&#92;u003e2.61&#92;u003c/strong&#92;u003e.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSet the learning rate to &#92;u003cstrong&#92;u003e0.33&#92;u003c/strong&#92;u003e: one step lands almost exactly on the minimum. With &#92;u003cstrong&#92;u003e0.4&#92;u003c/strong&#92;u003e the steps overshoot and b3 bounces from side to side.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Hstk",
+      "code_hash": "6a668e22f00069041a14cbc4a490abc9",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"2-fancy-notation-and-three-parameters-at-once-details-pt-1\">2. Fancy notation and three parameters at once (Details Pt. 1)</h2>\n<span class=\"paragraph\">Now <marimo-tex class=\"arithmatex\">||(w_3||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_4||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(b_3||)</marimo-tex> are all unknown. <marimo-tex class=\"arithmatex\">||(w_3||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(w_4||)</marimo-tex> start at random values from a standard normal distribution (the video draws <strong>0.36</strong> and <strong>0.63</strong>); <marimo-tex class=\"arithmatex\">||(b_3||)</marimo-tex> starts at 0.</span>\n<span class=\"paragraph\">The fancy notation: for input <marimo-tex class=\"arithmatex\">||(i||)</marimo-tex>, the top node gets the x-axis coordinate <marimo-tex class=\"arithmatex\">||(x_{1,i} = w_1 \\cdot \\text{Input}_i + b_1||)</marimo-tex> and returns <marimo-tex class=\"arithmatex\">||(y_{1,i} = \\log(1 + e^{x_{1,i}})||)</marimo-tex>.\nThe bottom node gives <marimo-tex class=\"arithmatex\">||(x_{2,i}||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(y_{2,i}||)</marimo-tex> in the same way. So <marimo-tex class=\"arithmatex\">||(\\text{Predicted}_i = w_3\\, y_{1,i} + w_4\\, y_{2,i} + b_3||)</marimo-tex> and</span>\n<marimo-tex class=\"arithmatex\">||[\\frac{d\\,\\text{SSR}}{d w_3} = \\sum_i -2(\\text{Observed}_i - \\text{Predicted}_i)\\cdot y_{1,i}, \\qquad\n\\frac{d\\,\\text{SSR}}{d w_4} = \\sum_i -2(\\text{Observed}_i - \\text{Predicted}_i)\\cdot y_{2,i}||]</marimo-tex><span class=\"paragraph\">The derivative for <marimo-tex class=\"arithmatex\">||(b_3||)</marimo-tex> does <strong>not change</strong> when more parameters are optimized at the same time.\nThe video's numbers for the start: Predicted\u2081 = <strong>0.72</strong>, SSR = <strong>1.4</strong>, <marimo-tex class=\"arithmatex\">||(d\\text{SSR}/dw_3||)</marimo-tex> = <strong>2.58</strong>, and for dosage 1: <marimo-tex class=\"arithmatex\">||(x_{1,3}||)</marimo-tex> = <strong>1.91</strong>, <marimo-tex class=\"arithmatex\">||(x_{2,3}||)</marimo-tex> = <strong>\u22122.96</strong>.</span>\n<h2 id=\"3-going-bonkers-with-the-chain-rule-all-7-parameters-details-pt-2\">3. Going bonkers with the chain rule: all 7 parameters (Details Pt. 2)</h2>\n<span class=\"paragraph\">For <marimo-tex class=\"arithmatex\">||(w_1||)</marimo-tex> the SSR is linked through three steps: the predicted values, then <marimo-tex class=\"arithmatex\">||(y_{1,i}||)</marimo-tex>, then <marimo-tex class=\"arithmatex\">||(x_{1,i}||)</marimo-tex>:</span>\n<marimo-tex class=\"arithmatex\">||[\\frac{d\\,\\text{SSR}}{d w_1} = \\sum_i \\underbrace{-2(\\text{Obs}_i - \\text{Pred}_i)}_{d\\text{SSR}/d\\text{Pred}} \\cdot \\underbrace{w_3}_{d\\text{Pred}/dy_1} \\cdot \\underbrace{\\frac{e^{x_{1,i}}}{1 + e^{x_{1,i}}}}_{dy_1/dx_1} \\cdot \\underbrace{\\text{Input}_i}_{dx_1/dw_1}||]</marimo-tex><span class=\"paragraph\">For <marimo-tex class=\"arithmatex\">||(b_1||)</marimo-tex> only the last factor changes: <marimo-tex class=\"arithmatex\">||(dx_1/db_1 = 1||)</marimo-tex>. <marimo-tex class=\"arithmatex\">||(w_2||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(b_2||)</marimo-tex> use the bottom node (<marimo-tex class=\"arithmatex\">||(w_4||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(x_{2,i}||)</marimo-tex>) in the same way.\nThe video starts all four weights from a standard normal distribution and all biases at 0. Its random draws are not given, so here a seed chooses them.\nSeed 17 gives a squiggle that starts far from the data, like the video's, and ends near the video's fitted values.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nWHF",
+      "code_hash": "3c417d794683946d4edaee9aafd83d6a",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='nWHF-0' random-id='f3f62b5e-f055-842b-916f-7e0b2f216efe'><marimo-radio data-initial-value='&quot;Pt. 2: all 7 parameters from random weights&quot;' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ewhat to optimize&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-options='&#91;&quot;Pt. 1: only w3, w4, b3 (start 0.36, 0.63, 0)&quot;,&quot;Pt. 2: all 7 parameters from random weights&quot;&#93;' data-inline='false' data-disabled='false'></marimo-radio></marimo-ui-element><div style='display: flex;flex: 1;flex-direction: row;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='nWHF-1' random-id='9af27dd5-e1ed-7a74-8955-cc8814a67aae'><marimo-slider data-initial-value='17' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003erandom seed (Pt. 2)&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='40' data-step='1' data-steps='&#91;&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element><marimo-ui-element object-id='nWHF-2' random-id='01ec7c16-8d70-8133-e2be-69401defde8a'><marimo-slider data-initial-value='2' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003elearning rate&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-start='0' data-stop='3' data-step='1' data-steps='&#91;0.01,0.03,0.1,0.2&#93;' data-debounce='false' data-disabled='false' data-orientation='&quot;horizontal&quot;' data-show-value='true' data-include-input='false' data-full-width='false'></marimo-slider></marimo-ui-element></div></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "iLit",
+      "code_hash": "3f1dd8af66bc50cf7c762f9a9e714abf",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ZHCJ",
+      "code_hash": "77470d68a36ef73833b017aed4cdb55b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ROlb",
+      "code_hash": "d43af41c0bd4f1a8f6548e7f191c2c91",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "qnkX",
+      "code_hash": "cc0bd45c5d70e190cbdc31e436529292",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><strong>Live derivative table at step 0</strong> (pause or scrub the animation to update). Each vector holds the factor for i = 1, 2, 3 (dosage 0, 0.5, 1); the product is summed over i.</span></span><marimo-ui-element object-id='qnkX-0' random-id='4bead1e5-6339-551c-fe5a-90a301273c02'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;parameter&#92;&quot;:&#92;&quot;w1&#92;&quot;,&#92;&quot;value&#92;&quot;:1.1013,&#92;&quot;chain rule&#92;&quot;:&#92;&quot;dSSR/dPred &#92;&#92;u00b7 dPred/dy&#92;&#92;u2081 &#92;&#92;u00b7 dy&#92;&#92;u2081/dx&#92;&#92;u2081 &#92;&#92;u00b7 dx&#92;&#92;u2081/dw&#92;&#92;u2081&#92;&quot;,&#92;&quot;dSSR/dPred_i&#92;&quot;:&#92;&quot;-2.496, -5.056, -3.709&#92;&quot;,&#92;&quot;dPred/dy&#92;&quot;:&#92;&quot;-0.540, -0.540, -0.540&#92;&quot;,&#92;&quot;dy/dx&#92;&quot;:&#92;&quot;0.500, 0.634, 0.750&#92;&quot;,&#92;&quot;last factor_i&#92;&quot;:&#92;&quot;0.000, 0.500, 1.000&#92;&quot;,&#92;&quot;dSSR/dparam = &#92;&#92;u03a3&#92;&quot;:2.3687,&#92;&quot;step size&#92;&quot;:0.2369,&#92;&quot;new value&#92;&quot;:0.8644},{&#92;&quot;parameter&#92;&quot;:&#92;&quot;b1&#92;&quot;,&#92;&quot;value&#92;&quot;:0.0,&#92;&quot;chain rule&#92;&quot;:&#92;&quot;dSSR/dPred &#92;&#92;u00b7 dPred/dy&#92;&#92;u2081 &#92;&#92;u00b7 dy&#92;&#92;u2081/dx&#92;&#92;u2081 &#92;&#92;u00b7 dx&#92;&#92;u2081/db&#92;&#92;u2081&#92;&quot;,&#92;&quot;dSSR/dPred_i&#92;&quot;:&#92;&quot;-2.496, -5.056, -3.709&#92;&quot;,&#92;&quot;dPred/dy&#92;&quot;:&#92;&quot;-0.540, -0.540, -0.540&#92;&quot;,&#92;&quot;dy/dx&#92;&quot;:&#92;&quot;0.500, 0.634, 0.750&#92;&quot;,&#92;&quot;last factor_i&#92;&quot;:&#92;&quot;1.000, 1.000, 1.000&#92;&quot;,&#92;&quot;dSSR/dparam = &#92;&#92;u03a3&#92;&quot;:3.9083,&#92;&quot;step size&#92;&quot;:0.3908,&#92;&quot;new value&#92;&quot;:-0.3908},{&#92;&quot;parameter&#92;&quot;:&#92;&quot;w2&#92;&quot;,&#92;&quot;value&#92;&quot;:0.3384,&#92;&quot;chain rule&#92;&quot;:&#92;&quot;dSSR/dPred &#92;&#92;u00b7 dPred/dy&#92;&#92;u2082 &#92;&#92;u00b7 dy&#92;&#92;u2082/dx&#92;&#92;u2082 &#92;&#92;u00b7 dx&#92;&#92;u2082/dw&#92;&#92;u2082&#92;&quot;,&#92;&quot;dSSR/dPred_i&#92;&quot;:&#92;&quot;-2.496, -5.056, -3.709&#92;&quot;,&#92;&quot;dPred/dy&#92;&quot;:&#92;&quot;-1.260, -1.260, -1.260&#92;&quot;,&#92;&quot;dy/dx&#92;&quot;:&#92;&quot;0.500, 0.542, 0.584&#92;&quot;,&#92;&quot;last factor_i&#92;&quot;:&#92;&quot;0.000, 0.500, 1.000&#92;&quot;,&#92;&quot;dSSR/dparam = &#92;&#92;u03a3&#92;&quot;:4.456,&#92;&quot;step size&#92;&quot;:0.4456,&#92;&quot;new value&#92;&quot;:-0.1072},{&#92;&quot;parameter&#92;&quot;:&#92;&quot;b2&#92;&quot;,&#92;&quot;value&#92;&quot;:0.0,&#92;&quot;chain rule&#92;&quot;:&#92;&quot;dSSR/dPred &#92;&#92;u00b7 dPred/dy&#92;&#92;u2082 &#92;&#92;u00b7 dy&#92;&#92;u2082/dx&#92;&#92;u2082 &#92;&#92;u00b7 dx&#92;&#92;u2082/db&#92;&#92;u2082&#92;&quot;,&#92;&quot;dSSR/dPred_i&#92;&quot;:&#92;&quot;-2.496, -5.056, -3.709&#92;&quot;,&#92;&quot;dPred/dy&#92;&quot;:&#92;&quot;-1.260, -1.260, -1.260&#92;&quot;,&#92;&quot;dy/dx&#92;&quot;:&#92;&quot;0.500, 0.542, 0.584&#92;&quot;,&#92;&quot;last factor_i&#92;&quot;:&#92;&quot;1.000, 1.000, 1.000&#92;&quot;,&#92;&quot;dSSR/dparam = &#92;&#92;u03a3&#92;&quot;:7.7558,&#92;&quot;step size&#92;&quot;:0.7756,&#92;&quot;new value&#92;&quot;:-0.7756},{&#92;&quot;parameter&#92;&quot;:&#92;&quot;w3&#92;&quot;,&#92;&quot;value&#92;&quot;:-0.54,&#92;&quot;chain rule&#92;&quot;:&#92;&quot;dSSR/dPred &#92;&#92;u00b7 dPred/dw&#92;&#92;u2083 (= y&#92;&#92;u2081)&#92;&quot;,&#92;&quot;dSSR/dPred_i&#92;&quot;:&#92;&quot;-2.496, -5.056, -3.709&#92;&quot;,&#92;&quot;dPred/dy&#92;&quot;:&#92;&quot;&#92;&#92;u2014&#92;&quot;,&#92;&quot;dy/dx&#92;&quot;:&#92;&quot;&#92;&#92;u2014&#92;&quot;,&#92;&quot;last factor_i&#92;&quot;:&#92;&quot;0.693, 1.006, 1.388&#92;&quot;,&#92;&quot;dSSR/dparam = &#92;&#92;u03a3&#92;&quot;:-11.9641,&#92;&quot;step size&#92;&quot;:-1.1964,&#92;&quot;new value&#92;&quot;:0.6564},{&#92;&quot;parameter&#92;&quot;:&#92;&quot;w4&#92;&quot;,&#92;&quot;value&#92;&quot;:-1.2602,&#92;&quot;chain rule&#92;&quot;:&#92;&quot;dSSR/dPred &#92;&#92;u00b7 dPred/dw&#92;&#92;u2084 (= y&#92;&#92;u2082)&#92;&quot;,&#92;&quot;dSSR/dPred_i&#92;&quot;:&#92;&quot;-2.496, -5.056, -3.709&#92;&quot;,&#92;&quot;dPred/dy&#92;&quot;:&#92;&quot;&#92;&#92;u2014&#92;&quot;,&#92;&quot;dy/dx&#92;&quot;:&#92;&quot;&#92;&#92;u2014&#92;&quot;,&#92;&quot;last factor_i&#92;&quot;:&#92;&quot;0.693, 0.781, 0.877&#92;&quot;,&#92;&quot;dSSR/dparam = &#92;&#92;u03a3&#92;&quot;:-8.9311,&#92;&quot;step size&#92;&quot;:-0.8931,&#92;&quot;new value&#92;&quot;:-0.3671},{&#92;&quot;parameter&#92;&quot;:&#92;&quot;b3&#92;&quot;,&#92;&quot;value&#92;&quot;:0.0,&#92;&quot;chain rule&#92;&quot;:&#92;&quot;dSSR/dPred &#92;&#92;u00b7 dPred/db&#92;&#92;u2083 (= 1)&#92;&quot;,&#92;&quot;dSSR/dPred_i&#92;&quot;:&#92;&quot;-2.496, -5.056, -3.709&#92;&quot;,&#92;&quot;dPred/dy&#92;&quot;:&#92;&quot;&#92;&#92;u2014&#92;&quot;,&#92;&quot;dy/dx&#92;&quot;:&#92;&quot;&#92;&#92;u2014&#92;&quot;,&#92;&quot;last factor_i&#92;&quot;:&#92;&quot;1.000, 1.000, 1.000&#92;&quot;,&#92;&quot;dSSR/dparam = &#92;&#92;u03a3&#92;&quot;:-11.26,&#92;&quot;step size&#92;&quot;:-1.126,&#92;&quot;new value&#92;&quot;:1.126}&#93;&quot;' data-total-rows='7' data-total-columns='10' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;parameter&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;value&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;chain rule&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;dSSR/dPred_i&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;dPred/dy&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;dy/dx&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;last factor_i&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;,&#91;&quot;dSSR/dparam = \u03a3&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;step size&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;new value&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='true' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TqIu",
+      "code_hash": "a2f304a5ba11fe683d1ff34f1cef069b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eSelect &#92;u003cstrong&#92;u003ePt. 1&#92;u003c/strong&#92;u003e and press &#92;u003cstrong&#92;u003e\u21ba reset&#92;u003c/strong&#92;u003e. The table shows dSSR/dw\u2083 = &#92;u003cstrong&#92;u003e2.58&#92;u003c/strong&#92;u003e and dSSR/dPred\u2081 = \u22122(0 \u2212 0.72) = &#92;u003cstrong&#92;u003e1.44&#92;u003c/strong&#92;u003e. Press play: three parameters fit the data well because w\u2081, b\u2081, w\u2082, b\u2082 are already optimal.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eSelect &#92;u003cstrong&#92;u003ePt. 2&#92;u003c/strong&#92;u003e (seed 17). The squiggle starts far from the data. In the table, notice that the rows for w\u2081 and b\u2081 share the first three factors; only the last factor (Input_i or 1) differs.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eTry other seeds, for example 0 or 16. Some starts get stuck with a flat squiggle (SSR \u2248 0.67, the mean 1/3 for every dosage): gradient descent finds a local minimum, not the best fit.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Vxnm",
+      "code_hash": "203f9851b635833a42e1ed9ab3608714",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"4-the-same-ideas-in-pytorch-intro-to-pytorch-pytorch-lightning\">4. The same ideas in PyTorch (Intro to PyTorch, PyTorch + Lightning)</h2>\n<span class=\"paragraph\">The PyTorch videos use the <strong>ReLU</strong> version of the dosage network from <em>Neural Networks Pt. 3</em>:\n<marimo-tex class=\"arithmatex\">||(w_{00} = 1.70||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_{00} = -0.85||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_{01} = -40.8||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_{10} = 12.6||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_{10} = 0.0||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(w_{11} = 2.70||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(b_\\text{final} = -16||)</marimo-tex>, with a ReLU also on the output.\nThe video sets <code>final_bias</code> to 0 with <code>requires_grad=True</code>. The network then predicts <strong>17</strong> at dosage 0.5. SGD with learning rate 0.1 trains it back; the video gets <strong>\u221216.0019</strong> after <strong>34</strong> epochs.</span>\n<span class=\"paragraph\">Two details from the video:</span>\n<ul>\n<li><code>loss.backward()</code> <strong>adds</strong> the new derivative to the stored one. So the loop over the three points accumulates the full SSR gradient, and <code>optimizer.zero_grad()</code> must clear it after each <code>optimizer.step()</code>.</li>\n<li>The <strong>Lightning</strong> version moves the loop into the framework. The model gets <code>configure_optimizers()</code> and <code>training_step()</code>, and a <code>Trainer</code> calls <code>zero_grad</code>, <code>backward</code> and <code>step</code>. Lightning's learning-rate finder (<code>tuner.lr_find</code>) tries 100 learning rates from 0.001 to 1.</li>\n</ul>\n<span class=\"paragraph\">Lightning is not installed here. Its code from the video, for reading only:</span>\n<div class=\"language-python codehilite\"><pre><span></span><code><span class=\"kn\">import</span><span class=\"w\"> </span><span class=\"nn\">lightning</span><span class=\"w\"> </span><span class=\"k\">as</span><span class=\"w\"> </span><span class=\"nn\">L</span>\n<span class=\"kn\">from</span><span class=\"w\"> </span><span class=\"nn\">torch.utils.data</span><span class=\"w\"> </span><span class=\"kn\">import</span> <span class=\"n\">TensorDataset</span><span class=\"p\">,</span> <span class=\"n\">DataLoader</span>\n\n<span class=\"k\">class</span><span class=\"w\"> </span><span class=\"nc\">BasicLightningTrain</span><span class=\"p\">(</span><span class=\"n\">L</span><span class=\"o\">.</span><span class=\"n\">LightningModule</span><span class=\"p\">):</span>\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"fm\">__init__</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">):</span>\n        <span class=\"nb\">super</span><span class=\"p\">()</span><span class=\"o\">.</span><span class=\"fm\">__init__</span><span class=\"p\">()</span>\n        <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">w00</span> <span class=\"o\">=</span> <span class=\"n\">nn</span><span class=\"o\">.</span><span class=\"n\">Parameter</span><span class=\"p\">(</span><span class=\"n\">torch</span><span class=\"o\">.</span><span class=\"n\">tensor</span><span class=\"p\">(</span><span class=\"mf\">1.7</span><span class=\"p\">),</span> <span class=\"n\">requires_grad</span><span class=\"o\">=</span><span class=\"kc\">False</span><span class=\"p\">)</span>\n        <span class=\"c1\"># ... the other weights and biases, as in BasicNN ...</span>\n        <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">final_bias</span> <span class=\"o\">=</span> <span class=\"n\">nn</span><span class=\"o\">.</span><span class=\"n\">Parameter</span><span class=\"p\">(</span><span class=\"n\">torch</span><span class=\"o\">.</span><span class=\"n\">tensor</span><span class=\"p\">(</span><span class=\"mf\">0.0</span><span class=\"p\">),</span> <span class=\"n\">requires_grad</span><span class=\"o\">=</span><span class=\"kc\">True</span><span class=\"p\">)</span>\n        <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">learning_rate</span> <span class=\"o\">=</span> <span class=\"mf\">0.01</span>  <span class=\"c1\"># placeholder, set by lr_find</span>\n\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"nf\">forward</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">,</span> <span class=\"nb\">input</span><span class=\"p\">):</span> <span class=\"o\">...</span>  <span class=\"c1\"># same as BasicNN</span>\n\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"nf\">configure_optimizers</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">):</span>\n        <span class=\"k\">return</span> <span class=\"n\">SGD</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">parameters</span><span class=\"p\">(),</span> <span class=\"n\">lr</span><span class=\"o\">=</span><span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">learning_rate</span><span class=\"p\">)</span>\n\n    <span class=\"k\">def</span><span class=\"w\"> </span><span class=\"nf\">training_step</span><span class=\"p\">(</span><span class=\"bp\">self</span><span class=\"p\">,</span> <span class=\"n\">batch</span><span class=\"p\">,</span> <span class=\"n\">batch_idx</span><span class=\"p\">):</span>\n        <span class=\"n\">input_i</span><span class=\"p\">,</span> <span class=\"n\">label_i</span> <span class=\"o\">=</span> <span class=\"n\">batch</span>\n        <span class=\"n\">output_i</span> <span class=\"o\">=</span> <span class=\"bp\">self</span><span class=\"o\">.</span><span class=\"n\">forward</span><span class=\"p\">(</span><span class=\"n\">input_i</span><span class=\"p\">)</span>\n        <span class=\"k\">return</span> <span class=\"p\">(</span><span class=\"n\">output_i</span> <span class=\"o\">-</span> <span class=\"n\">label_i</span><span class=\"p\">)</span> <span class=\"o\">**</span> <span class=\"mi\">2</span>\n\n<span class=\"n\">dataloader</span> <span class=\"o\">=</span> <span class=\"n\">DataLoader</span><span class=\"p\">(</span><span class=\"n\">TensorDataset</span><span class=\"p\">(</span><span class=\"n\">inputs</span><span class=\"p\">,</span> <span class=\"n\">labels</span><span class=\"p\">))</span>\n<span class=\"n\">model</span> <span class=\"o\">=</span> <span class=\"n\">BasicLightningTrain</span><span class=\"p\">()</span>\n<span class=\"n\">trainer</span> <span class=\"o\">=</span> <span class=\"n\">L</span><span class=\"o\">.</span><span class=\"n\">Trainer</span><span class=\"p\">(</span><span class=\"n\">max_epochs</span><span class=\"o\">=</span><span class=\"mi\">34</span><span class=\"p\">,</span> <span class=\"n\">accelerator</span><span class=\"o\">=</span><span class=\"s2\">\"auto\"</span><span class=\"p\">,</span> <span class=\"n\">devices</span><span class=\"o\">=</span><span class=\"s2\">\"auto\"</span><span class=\"p\">)</span>\n<span class=\"n\">lr_find_results</span> <span class=\"o\">=</span> <span class=\"n\">L</span><span class=\"o\">.</span><span class=\"n\">pytorch</span><span class=\"o\">.</span><span class=\"n\">tuner</span><span class=\"o\">.</span><span class=\"n\">Tuner</span><span class=\"p\">(</span><span class=\"n\">trainer</span><span class=\"p\">)</span><span class=\"o\">.</span><span class=\"n\">lr_find</span><span class=\"p\">(</span>\n    <span class=\"n\">model</span><span class=\"p\">,</span> <span class=\"n\">train_dataloaders</span><span class=\"o\">=</span><span class=\"n\">dataloader</span><span class=\"p\">,</span> <span class=\"n\">min_lr</span><span class=\"o\">=</span><span class=\"mf\">0.001</span><span class=\"p\">,</span> <span class=\"n\">max_lr</span><span class=\"o\">=</span><span class=\"mf\">1.0</span><span class=\"p\">,</span> <span class=\"n\">early_stop_threshold</span><span class=\"o\">=</span><span class=\"kc\">None</span>\n<span class=\"p\">)</span>\n<span class=\"n\">model</span><span class=\"o\">.</span><span class=\"n\">learning_rate</span> <span class=\"o\">=</span> <span class=\"n\">lr_find_results</span><span class=\"o\">.</span><span class=\"n\">suggestion</span><span class=\"p\">()</span>\n<span class=\"n\">trainer</span><span class=\"o\">.</span><span class=\"n\">fit</span><span class=\"p\">(</span><span class=\"n\">model</span><span class=\"p\">,</span> <span class=\"n\">train_dataloaders</span><span class=\"o\">=</span><span class=\"n\">dataloader</span><span class=\"p\">)</span>\n</code></pre></div>\n<span class=\"paragraph\">The cells below do the same in <strong>plain PyTorch</strong>. Importing torch takes a few seconds, so the section waits for the button.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "DnEU",
+      "code_hash": "de37f4040c99b892e17707b76aae4664",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='DnEU-0' random-id='f83e7d78-fb7b-166b-14e0-3bb6293e4f56'><marimo-button data-initial-value='0' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e\u25b6 Run the PyTorch section&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;neutral&quot;' data-disabled='false' data-full-width='false'></marimo-button></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ulZA",
+      "code_hash": "014f5905fafb65e66a3c3f24d7b6c8d2",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Press the button to import torch and train.</em></span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ecfG",
+      "code_hash": "76a7f6d029259c6f24059f292562e703",
+      "outputs": [
+        {
+          "type": "error",
+          "ename": "ancestor-stopped",
+          "evalue": "This cell wasn't run because an ancestor was stopped with `mo.stop`: ",
+          "traceback": [],
+          "code": "torch_model_fit = BasicNN_train()\n_before = float(torch_model_fit(torch.tensor(0.5)))\n_optimizer = SGD(torch_model_fit.parameters(), lr=0.1)\n_log = [\n    {\n        \"epoch\": 0,\n        \"final_bias\": float(torch_model_fit.final_bias),\n        \"total loss\": None,\n    }\n]\n_stopped = None\nfor _epoch in range(100):\n    _total_loss = 0.0\n    for _i in range(len(torch_inputs)):\n        _out = torch_model_fit(torch_inputs[_i])\n        _loss = (_out - torch_labels[_i]) ** 2\n        _loss.backward()  # accumulates the derivative\n        _total_loss += float(_loss)\n    if _total_loss < 0.0001:\n        _stopped = _epoch\n        break\n    _optimizer.step()\n    _optimizer.zero_grad()\n    _log.append(\n        {\n            \"epoch\": _epoch + 1,\n            \"final_bias\": float(torch_model_fit.final_bias),\n            \"total loss\": _total_loss,\n        }\n    )\ntorch_final_bias = float(torch_model_fit.final_bias)\n_doses = torch.linspace(0, 1, 101)\nwith torch.no_grad():\n    _curve = pd.DataFrame(\n        {\"dose\": _doses.numpy(), \"effectiveness\": torch_model_fit(_doses).numpy()}\n    )\n_fit = alt.Chart(_curve).mark_line(color=\"#3BA55C\", strokeWidth=3).encode(\n    x=\"dose:Q\", y=\"effectiveness:Q\"\n) + alt.Chart(\n    pd.DataFrame({\"dose\": [0, 0.5, 1], \"effectiveness\": [0, 1, 0]})\n).mark_circle(size=120, color=\"#888\", opacity=1).encode(\n    x=\"dose:Q\", y=\"effectiveness:Q\"\n)\n_path = (\n    alt.Chart(pd.DataFrame(_log))\n    .mark_line(point=True, color=\"#e4572e\")\n    .encode(x=\"epoch:Q\", y=\"final_bias:Q\")\n)\nmo.vstack(\n    [\n        mo.md(\n            f\"Before training: output at dose 0.5 = **{_before:.2f}** (video: 17). \"\n            f\"Training stopped after **{_stopped} epochs** with final_bias = **{torch_final_bias:.4f}** \"\n            f\"(video: 34 epochs, \u221216.0019). Close to \u221216: **{abs(torch_final_bias + 16) < 0.05}**.\"\n        ),\n        mo.hstack(\n            [\n                _path.properties(\n                    width=300, height=220, title=\"final_bias per epoch\"\n                ),\n                _fit.properties(\n                    width=300, height=220, title=\"trained ReLU network\"\n                ),\n            ]\n        ),\n    ]\n)"
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Pvdt",
+      "code_hash": "6c3253b988c87dce1d0819c0eb68c3a2",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"does-autograd-agree-with-the-chain-rule\">Does autograd agree with the chain rule?</h3>\n<span class=\"paragraph\">The next cell rebuilds the <strong>softplus</strong> network from sections 1\u20133 in torch, with the parameters at the current step of the animation above.\nIt calls <code>ssr.backward()</code> and compares each <code>.grad</code> with the hand-derived chain-rule derivative from numpy.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ZBYS",
+      "code_hash": "60534ada5c7e899037664e89eefd05d5",
+      "outputs": [
+        {
+          "type": "error",
+          "ename": "ancestor-stopped",
+          "evalue": "This cell wasn't run because an ancestor was stopped with `mo.stop`: ",
+          "traceback": [],
+          "code": "_p = {\n    k: torch.tensor(float(v), dtype=torch.float64, requires_grad=True)\n    for k, v in zip(PARAMS, deriv_params)\n}\n_x = torch.tensor(dose, dtype=torch.float64)\n_pred = (\n    _p[\"w3\"] * torch.nn.functional.softplus(_p[\"w1\"] * _x + _p[\"b1\"])\n    + _p[\"w4\"] * torch.nn.functional.softplus(_p[\"w2\"] * _x + _p[\"b2\"])\n    + _p[\"b3\"]\n)\n_ssr = torch.sum((torch.tensor(observed, dtype=torch.float64) - _pred) ** 2)\n_ssr.backward()\n_np = chain_terms(deriv_params)\ntorch_grad_check = pd.DataFrame(\n    {\n        \"parameter\": PARAMS,\n        \"numpy chain rule\": [_np[k][\"grad\"] for k in PARAMS],\n        \"torch autograd\": [float(_p[k].grad) for k in PARAMS],\n    }\n)\ntorch_grad_check[\"difference\"] = (\n    torch_grad_check[\"numpy chain rule\"] - torch_grad_check[\"torch autograd\"]\n)\ntorch_grads_equal = bool(\n    np.allclose(\n        torch_grad_check[\"numpy chain rule\"],\n        torch_grad_check[\"torch autograd\"],\n        atol=1e-10,\n    )\n)\nmo.vstack(\n    [\n        mo.ui.table(torch_grad_check.round(12), selection=None),\n        mo.md(f\"All gradients equal: **{torch_grads_equal}**\"),\n    ]\n)"
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aLJB",
+      "code_hash": "b79c1c91fe68629e246ac6ae438b0a9d",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h3 id=\"a-learning-rate-finder-in-plain-pytorch\">A learning-rate finder in plain PyTorch</h3>\n<span class=\"paragraph\">Lightning's <code>lr_find</code> is a <strong>learning-rate range test</strong>: it takes one training step per candidate learning rate, increasing the rate exponentially from <code>min_lr</code> to <code>max_lr</code>, and records the loss.\nThe suggestion is the rate where the loss falls <strong>fastest</strong> (the steepest negative slope of the loss curve).\nThe sketch below does this with the full SSR per step. Lightning uses mini-batches and smoothing, so the number differs from the video's <strong>0.00214</strong>.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nHfw",
+      "code_hash": "b2721943968b5991776d009b11e27c5c",
+      "outputs": [
+        {
+          "type": "error",
+          "ename": "ancestor-stopped",
+          "evalue": "This cell wasn't run because an ancestor was stopped with `mo.stop`: ",
+          "traceback": [],
+          "code": "_model = BasicNN_train()\n_lrs = np.geomspace(0.001, 1.0, 100)\n_opt = SGD(_model.parameters(), lr=_lrs[0])\n_losses = []\nfor _lr in _lrs:\n    for _g in _opt.param_groups:\n        _g[\"lr\"] = float(_lr)\n    _loss = torch.sum((_model(torch_inputs) - torch_labels) ** 2)\n    _opt.zero_grad()\n    _loss.backward()\n    _opt.step()\n    _losses.append(float(_loss))\n_slope = np.gradient(np.array(_losses), np.log10(_lrs))\ntorch_suggested_lr = float(_lrs[10:][np.argmin(_slope[10:])])\n\n_model = BasicNN_train()\n_opt = SGD(_model.parameters(), lr=torch_suggested_lr)\nfor _epoch in range(1, 1001):\n    _loss = torch.sum((_model(torch_inputs) - torch_labels) ** 2)\n    if float(_loss) < 0.0001:\n        break\n    _opt.zero_grad()\n    _loss.backward()\n    _opt.step()\n_chart = (\n    alt.Chart(pd.DataFrame({\"learning rate\": _lrs, \"loss\": _losses}))\n    .mark_line(color=\"#d6338a\", strokeWidth=3)\n    .encode(x=alt.X(\"learning rate:Q\", scale=alt.Scale(type=\"log\")), y=\"loss:Q\")\n    + alt.Chart(pd.DataFrame({\"learning rate\": [torch_suggested_lr]}))\n    .mark_rule(color=\"#e4572e\")\n    .encode(x=\"learning rate:Q\")\n).properties(\n    width=\"container\",\n    height=220,\n    title=\"Loss during the range test (red = suggestion)\",\n)\nmo.vstack(\n    [\n        _chart,\n        mo.md(\n            f\"Suggested learning rate: **{torch_suggested_lr:.4f}**. Training from final_bias = 0 with it: \"\n            f\"final_bias = **{float(_model.final_bias):.4f}** after **{_epoch}** epochs.\"\n        ),\n    ]\n)"
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "xXTn",
+      "code_hash": "36060052965c7124ba959e237f862bc7",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-callout-output data-html='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003e&#92;u003cstrong&#92;u003eTry this&#92;u003c/strong&#92;u003e&#92;u003c/span&#92;u003e&#92;n&#92;u003col&#92;u003e&#92;n&#92;u003cli&#92;u003eCompare the epoch log with the video: final_bias falls fast first (big residual at dosage 0.5) and then slowly. Dosages 0 and 1 add nothing, because the output ReLU is flat there (its derivative is 0).&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eScrub the animation in section 3 to another step, then look at the autograd table again: the numpy and torch columns change together and stay equal.&#92;u003c/li&#92;u003e&#92;n&#92;u003cli&#92;u003eRemove &#92;u003ccode&#92;u003eoptimizer.zero_grad()&#92;u003c/code&#92;u003e mentally: the stored derivative would keep growing every epoch, so the steps would get bigger and bigger.&#92;u003c/li&#92;u003e&#92;n&#92;u003c/ol&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-kind='&quot;info&quot;'></marimo-callout-output>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "AjVT",
+      "code_hash": "08223c7a8be78cddcbbdbdfdedf8d3ca",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"5-quiz\">5. Quiz</h2></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "pHFh",
+      "code_hash": "993d96d8ac71fd7b18b2c4ed259c6240",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-ui-element object-id='pHFh-16' random-id='1a20ddc1-021d-1e1e-07b4-8d24002059c7'><marimo-dict data-initial-value='{&quot;q1&quot;:&#91;&#93;,&quot;q2&quot;:&#91;&#93;,&quot;q3&quot;:&#91;&#93;,&quot;q4&quot;:&#91;&#93;,&quot;q5&quot;:&#91;&#93;,&quot;q6&quot;:&#91;&#93;,&quot;q7&quot;:&#91;&#93;,&quot;q8&quot;:&#91;&#93;}' data-label='null' data-element-ids='{&quot;pHFh-8&quot;:&quot;q1&quot;,&quot;pHFh-9&quot;:&quot;q2&quot;,&quot;pHFh-10&quot;:&quot;q3&quot;,&quot;pHFh-11&quot;:&quot;q4&quot;,&quot;pHFh-12&quot;:&quot;q5&quot;,&quot;pHFh-13&quot;:&quot;q6&quot;,&quot;pHFh-14&quot;:&quot;q7&quot;,&quot;pHFh-15&quot;:&quot;q8&quot;}'><marimo-json-output data-json-data='{&quot;q1&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-8&#x27; random-id=&#x27;87cd2280-ee36-3ffb-643a-44dc3fffeeec&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eBackpropagation conceptually starts with\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the first weight w1&amp;quot;,&amp;quot;the last parameter, b3&amp;quot;,&amp;quot;a random parameter&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q2&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-9&#x27; random-id=&#x27;0882b4a6-5233-7244-e674-a3113432c6c9&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003edPredicted/db3 equals\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;0&amp;quot;,&amp;quot;1&amp;quot;,&amp;quot;y1,i&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q3&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-10&#x27; random-id=&#x27;84695194-f44e-c761-33d5-a858bd6570a0&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eAt b3 = 0 the slope is \u221215.7 and the learning rate is 0.1. The new b3 is\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;\u22121.57&amp;quot;,&amp;quot;1.57&amp;quot;,&amp;quot;15.7&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q4&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-11&#x27; random-id=&#x27;c3408a89-5736-c0e4-55fa-700260010a94&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eWhen w3, w4 and b3 are optimized together, dSSR/db3\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;changes completely&amp;quot;,&amp;quot;stays the same as before&amp;quot;,&amp;quot;becomes zero&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q5&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-12&#x27; random-id=&#x27;fdf0a934-3dab-53e5-8551-868b5da12553&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003edPredicted/dw3 equals\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;w3&amp;quot;,&amp;quot;y1,i&amp;quot;,&amp;quot;x1,i&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q6&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-13&#x27; random-id=&#x27;d4c58c8c-6857-f135-14bf-9feaf7cd9232&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eThe derivative of softplus log(1 + e\u02e3) is\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;1 / (1 + e\u02e3)&amp;quot;,&amp;quot;e\u02e3 / (1 + e\u02e3)&amp;quot;,&amp;quot;log(e\u02e3)&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q7&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-14&#x27; random-id=&#x27;3af8fe2e-3419-af9d-3ba1-15514873e7f2&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003edSSR/dw1 and dSSR/db1 differ only in\u2026&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;the last factor: Input_i versus 1&amp;quot;,&amp;quot;the first factor&amp;quot;,&amp;quot;nothing&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;,&quot;q8&quot;:&quot;text/html:&#92;u003cmarimo-ui-element object-id=&#x27;pHFh-15&#x27; random-id=&#x27;74587a36-3957-14d6-dd38-5bef123f721a&#x27;&#92;u003e&#92;u003cmarimo-dropdown data-initial-value=&#x27;&amp;#91;&amp;#93;&#x27; data-label=&#x27;&amp;quot;&amp;#92;u003cspan class=&amp;#92;&amp;quot;markdown prose dark:prose-invert contents&amp;#92;&amp;quot;&amp;#92;u003e&amp;#92;u003cspan class=&amp;#92;&amp;quot;paragraph&amp;#92;&amp;quot;&amp;#92;u003eIn PyTorch, why call optimizer.zero_grad() after optimizer.step()?&amp;#92;u003c/span&amp;#92;u003e&amp;#92;u003c/span&amp;#92;u003e&amp;quot;&#x27; data-options=&#x27;&amp;#91;&amp;quot;loss.backward() adds to the stored derivatives&amp;quot;,&amp;quot;it resets the weights&amp;quot;,&amp;quot;it lowers the learning rate&amp;quot;&amp;#93;&#x27; data-allow-select-none=&#x27;true&#x27; data-searchable=&#x27;false&#x27; data-full-width=&#x27;false&#x27; data-disabled=&#x27;false&#x27;&#92;u003e&#92;u003c/marimo-dropdown&#92;u003e&#92;u003c/marimo-ui-element&#92;u003e&quot;}' data-value-types='&quot;python&quot;' data-name='&quot;dictionary&quot;'></marimo-json-output></marimo-dict></marimo-ui-element><marimo-ui-element object-id='pHFh-17' random-id='d6ea6880-c887-6fbf-b644-c8d2fc740c23'><marimo-switch data-initial-value='false' data-label='&quot;&#92;u003cspan class=&#92;&quot;markdown prose dark:prose-invert contents&#92;&quot;&#92;u003e&#92;u003cspan class=&#92;&quot;paragraph&#92;&quot;&#92;u003ereveal answers&#92;u003c/span&#92;u003e&#92;u003c/span&#92;u003e&quot;' data-disabled='false'></marimo-switch></marimo-ui-element></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "NCOB",
+      "code_hash": "4a27aaa31470d9a7c130b70c31b33521",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<div style='display: flex;flex: 1;flex-direction: column;justify-content: flex-start;align-items: normal;flex-wrap: nowrap;gap: 0.5rem'><marimo-stat data-value='&quot;0 / 8&quot;' data-label='&quot;score&quot;' data-bordered='true' data-target_direction='&quot;increase&quot;'></marimo-stat><span class=\"markdown prose dark:prose-invert contents\"><span class=\"paragraph\"><em>Flip <strong>reveal answers</strong> to see the correct ones.</em></span></span></div>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "aqbW",
+      "code_hash": "7cdba7fbec14c6126767b953f50febd5",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"recap\">Recap</h2>\n<table>\n<thead>\n<tr>\n<th>parameter</th>\n<th>chain rule for dSSR/dparameter (summed over i)</th>\n<th>video's start value</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><marimo-tex class=\"arithmatex\">||(b_3||)</marimo-tex></td>\n<td><marimo-tex class=\"arithmatex\">||(-2(\\text{Obs}_i - \\text{Pred}_i) \\cdot 1||)</marimo-tex></td>\n<td>0 \u2192 slope \u221215.7 \u2192 1.57 \u2192 2.19 \u2192 \u2026 \u2192 2.61</td>\n</tr>\n<tr>\n<td><marimo-tex class=\"arithmatex\">||(w_3||)</marimo-tex></td>\n<td><marimo-tex class=\"arithmatex\">||(-2(\\text{Obs}_i - \\text{Pred}_i) \\cdot y_{1,i}||)</marimo-tex></td>\n<td>0.36 \u2192 slope 2.58</td>\n</tr>\n<tr>\n<td><marimo-tex class=\"arithmatex\">||(w_4||)</marimo-tex></td>\n<td><marimo-tex class=\"arithmatex\">||(-2(\\text{Obs}_i - \\text{Pred}_i) \\cdot y_{2,i}||)</marimo-tex></td>\n<td>0.63</td>\n</tr>\n<tr>\n<td><marimo-tex class=\"arithmatex\">||(w_1||)</marimo-tex></td>\n<td><marimo-tex class=\"arithmatex\">||(-2(\\text{Obs}_i - \\text{Pred}_i) \\cdot w_3 \\cdot \\frac{e^{x_{1,i}}}{1+e^{x_{1,i}}} \\cdot \\text{Input}_i||)</marimo-tex></td>\n<td>standard normal</td>\n</tr>\n<tr>\n<td><marimo-tex class=\"arithmatex\">||(b_1||)</marimo-tex></td>\n<td><marimo-tex class=\"arithmatex\">||(-2(\\text{Obs}_i - \\text{Pred}_i) \\cdot w_3 \\cdot \\frac{e^{x_{1,i}}}{1+e^{x_{1,i}}} \\cdot 1||)</marimo-tex></td>\n<td>0</td>\n</tr>\n<tr>\n<td><marimo-tex class=\"arithmatex\">||(w_2||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_2||)</marimo-tex></td>\n<td>same as <marimo-tex class=\"arithmatex\">||(w_1||)</marimo-tex>, <marimo-tex class=\"arithmatex\">||(b_1||)</marimo-tex> with <marimo-tex class=\"arithmatex\">||(w_4||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(x_{2,i}||)</marimo-tex></td>\n<td>standard normal, 0</td>\n</tr>\n</tbody>\n</table>\n<table>\n<thead>\n<tr>\n<th>step</th>\n<th>by hand (numpy)</th>\n<th>PyTorch</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>forward pass</td>\n<td><code>forward(p, dose)</code></td>\n<td><code>model(inputs)</code> / <code>forward()</code></td>\n</tr>\n<tr>\n<td>derivatives</td>\n<td>chain rule, factor by factor</td>\n<td><code>loss.backward()</code> (accumulates)</td>\n</tr>\n<tr>\n<td>update</td>\n<td><code>p -= lr * gradient</code></td>\n<td><code>optimizer.step()</code>, then <code>optimizer.zero_grad()</code></td>\n</tr>\n<tr>\n<td>learning rate</td>\n<td>chosen by hand</td>\n<td>chosen by hand, or <code>lr_find</code> in Lightning</td>\n</tr>\n</tbody>\n</table></span>"
+          }
+        }
+      ],
+      "console": []
+    }
+  ]
+}

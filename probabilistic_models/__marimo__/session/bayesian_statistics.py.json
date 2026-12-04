@@ -1,0 +1,259 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.0",
+    "script_metadata_hash": null
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "1c9ab0754187edda11077f9b2c8d8a6b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"bayesian-regression-same-model-a-new-way-to-express-uncertainty\">Bayesian regression: same model, a new way to express uncertainty</h1>\n<h3 id=\"an-interactive-companion-to-a-better-way-to-learn-bayesian-statistics\">An interactive companion to <em>A Better Way to Learn Bayesian Statistics</em></h3>\n<span class=\"paragraph\"><strong>Start here:</strong> drag a point in the first experiment. Then change your prior and watch\nwhat happens to the <em>same regression slope</em>. No coin flips required.</span>\n<span class=\"paragraph\">Based on <a href=\"https://www.youtube.com/watch?v=ME-8sm7pZbM\" rel=\"noopener noreferrer\" target=\"_blank\">Simplistics (QuantPsych)'s video</a>.\nThe video introduces a <strong>course philosophy</strong>, not a worked numerical analysis. Its\nbackbone is our backbone: familiar linear models \u2192 familiar visualizations \u2192 new\nBayesian interpretations. The experiments below are an original Python companion.</span>\n<span class=\"paragraph\"><strong>You need:</strong> basic regression intuition. <strong>Allow:</strong> about 20\u201330 minutes.</span>\n<ol>\n<li>Move data and fit a familiar line.</li>\n<li>Add a prior and see a posterior.</li>\n<li>Interpret credible intervals and predictions.</li>\n<li>Check fit, explore real data, and test your intuition.</li>\n</ol>\n<span class=\"paragraph\"><strong>Color key:</strong> gray = classical/data-only; blue = prior; orange = posterior;\npurple = uncertainty for a new observation.</span>\n<blockquote>\n<span class=\"paragraph\"><strong>Model contract.</strong> We use a normal linear model with a user-specified, <em>known</em>\nresidual standard deviation \u03c3. This allows exact Bayesian answers and instant\ninteraction. Ordinary <code>lm()</code> / <code>brm()</code> also estimate \u03c3; their intervals need not\nmatch ours. Our posterior draws are independent normal draws, <strong>not MCMC</strong>.</span>\n</blockquote></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "c60ff5560d62a82752964c0fc76d4073",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"1-keep-the-regression-you-already-know\">1 \u00b7 Keep the regression you already know</h2>\n<span class=\"paragraph\"><em>Video connection: incremental learning (5:55) and the Avengers example (8:23, 11:01).</em></span>\n<span class=\"paragraph\">The video's example predicts <strong>PTSD from agility</strong>. Here we use <strong>fictional teaching\ndata</strong>, not clinical measurements or the video's original dataset. No causal claim is implied.</span>\n<marimo-tex class=\"arithmatex\">||[\n\\mathrm{PTSD}_i = \\alpha + \\beta x_i + \\epsilon_i,\n\\qquad x_i=(\\mathrm{agility}_i-50)/10,\n\\qquad \\epsilon_i\\sim\\mathcal N(0,\\sigma^2).\n||]</marimo-tex><span class=\"paragraph\">So <strong>\u03b1</strong> is the expected score at agility 50; <strong>\u03b2</strong> is the change in expected score\nfor <strong>10 more agility points</strong>. The model stays the same when we change the estimation framework.</span>\n<span class=\"paragraph\"><strong>Try this:</strong> (1) drag one point upward; (2) compare 12 with 60 observations;\n(3) choose \u201cCurved\u201d and ask whether a straight line is adequate.\nAn OLS line minimizes squared vertical errors\u2014it does not prove the model is appropriate.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "6af5530c086c1fad40ee588d468d6b9a",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"2-same-slope-now-with-a-prior\">2 \u00b7 Same slope, now with a prior</h2>\n<span class=\"paragraph\"><em>Video connection: changing frameworks and adding prior syntax (11:01\u201314:00).</em></span>\n<span class=\"paragraph\">A <strong>prior</strong> expresses plausible coefficient values <em>before these observations</em>.\nThe <strong>likelihood</strong> scores how well coefficients explain the observations under the model.\nThe <strong>posterior</strong> combines both:</span>\n<marimo-tex class=\"arithmatex\">||[\np(\\alpha,\\beta\\mid y,X,\\sigma)\\ \\propto\\\np(y\\mid X,\\alpha,\\beta,\\sigma)\\,p(\\alpha)\\,p(\\beta).\n||]</marimo-tex><span class=\"paragraph\">Here <marimo-tex class=\"arithmatex\">||(\\alpha\\sim\\mathcal N(50,30^2)||)</marimo-tex> and <marimo-tex class=\"arithmatex\">||(\\beta\\sim\\mathcal N(m,s^2)||)</marimo-tex>, independently.\nChange <strong>m</strong> (where the prior is centered) and <strong>s</strong> (how strongly it concentrates).\nSmaller s means a stronger prior. \u03c3 is residual scatter around a line, not uncertainty about its slope.</span>\n<span class=\"paragraph\"><strong>Predict first:</strong> if the data suggest a negative slope but the prior insists on +6,\nwhere will the posterior go?</span>\n<span class=\"paragraph\"><strong>Try this:</strong> (1) set m = +6 and s = 0.5; (2) widen s to 15;\n(3) switch from 12 to 60 observations above. A strong prior matters most when data are weak.\nPriors should have a defensible origin; tuning them until an answer is attractive is not validation.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "emfo",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "Hstk",
+      "code_hash": "83630861f067362172a7cdaf1d3c5440",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"3-a-posterior-is-a-collection-of-plausible-lines\">3 \u00b7 A posterior is a collection of plausible lines</h2>\n<span class=\"paragraph\">A coefficient table can hide the central idea: we have <strong>uncertainty about \u03b1 and \u03b2</strong>,\nso many lines remain plausible. Each orange line below is one joint draw from the\nposterior. The faint lines show other draws. These are possible parameter values,\nnot fresh datasets.</span>\n<span class=\"paragraph\">A <strong>95% credible interval</strong> contains 95% of posterior probability for the specified\nquantity, conditional on the data, prior, and model. A <strong>95% confidence procedure</strong>\ncovers the fixed true parameter in 95% of repeated datasets under its assumptions;\nthat coverage is not a posterior probability statement about this particular interval.</span>\n<span class=\"paragraph\"><strong>Try this:</strong> (1) press Play and watch plausible lines; (2) move the probe toward an\nedge; (3) increase prior strength above and watch the fan narrow. A narrower answer\ncan reflect a stronger assumption, not more evidence.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "nWHF",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "iLit",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "ZHCJ",
+      "code_hash": "da57582f1b3c6f5098811934c66b5e06",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"4-predicting-an-average-is-easier-than-predicting-a-person\">4 \u00b7 Predicting an average is easier than predicting a person</h2>\n<span class=\"paragraph\">Move the <strong>probe agility</strong> in the widget above. The orange interval below expresses\nuncertainty about the population <strong>mean</strong> at that agility. The purple interval predicts\n<strong>one new observation</strong>, so it also includes residual variation:</span>\n<marimo-tex class=\"arithmatex\">||[\n\\operatorname{Var}(y_{new}\\mid x_{new},D)\n=\\operatorname{Var}(\\alpha+\\beta x_{new}\\mid D)+\\sigma^2.\n||]</marimo-tex><span class=\"paragraph\"><strong>Try this:</strong> (1) probe agility 50, then 90; (2) increase \u03c3;\n(3) use the 60-observation preset. More data can locate the mean accurately without\nmaking individual outcomes predictable. All intervals are conditional on this model.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "ROlb",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "qnkX",
+      "code_hash": "6128d04c83a9b8b3b48161a2b620e7d9",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"5-a-posterior-can-be-precise-and-still-fit-badly\">5 \u00b7 A posterior can be precise and still fit badly</h2>\n<span class=\"paragraph\"><em>Video connection: visualize fit/misfit, compare fits, and evaluate prior choices.</em></span>\n<span class=\"paragraph\">The video's repeated workflow is <strong>estimate \u2192 visualize \u2192 compare</strong>. Start by\nasking whether your model can generate data resembling what you observe.</span>\n<span class=\"paragraph\">Below, residuals are observed scores minus the posterior mean line. We also simulate\n1,000 replicated datasets from the posterior predictive distribution, at the same\nagilities, and compare their residual RMS with the observed one.</span>\n<span class=\"paragraph\"><strong>Try this:</strong> select <strong>Curved</strong> in section 1. Can you see structure in the residuals?\nThen increase \u03c3: a larger noise assumption can hide the RMS mismatch without removing\nthe curve. A single diagnostic cannot certify a model.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "TqIu",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "Vxnm",
+      "code_hash": "e548f50eadab1ab84f6260aef4897097",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"6-what-changes-when-software-uses-mcmc\">6 \u00b7 What changes when software uses MCMC?</h2>\n<span class=\"paragraph\"><em>Video connection: output, chains, warm-up, and R-hat (about 12:20\u201314:00).</em></span>\n<span class=\"paragraph\">We solved a special model exactly. More general models often need <strong>Markov chain\nMonte Carlo (MCMC)</strong> to approximate the posterior. MCMC produces dependent draws;\nmore iterations are not more observations.</span>\n<table>\n<thead>\n<tr>\n<th>Term</th>\n<th>Practical interpretation</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Chain</td>\n<td>One run of the sampler, usually with its own starting point</td>\n</tr>\n<tr>\n<td>Warm-up</td>\n<td>Initial iterations used to adapt the algorithm and settle; excluded from reported posterior summaries</td>\n</tr>\n<tr>\n<td>R-hat</td>\n<td>Compares within- and between-chain variation; modern rank-normalized split R-hat near 1 is reassuring, not proof</td>\n</tr>\n<tr>\n<td>Effective sample size (ESS)</td>\n<td>How much information dependent draws contain relative to independent draws; inspect bulk and tail ESS</td>\n</tr>\n<tr>\n<td>Divergences</td>\n<td>For Hamiltonian Monte Carlo, warning signs that parts of the posterior may not be explored correctly</td>\n</tr>\n</tbody>\n</table>\n<span class=\"paragraph\">In practice, investigate <strong>R-hat above roughly 1.01</strong>, low ESS, divergences, and poor\ntrace plots. Good sampler diagnostics establish neither good model fit nor good priors.</span>\n<h3 id=\"a-visual-previewnot-an-mcmc-implementation\">A visual preview\u2014not an MCMC implementation</h3>\n<span class=\"paragraph\">Switch among these <strong>illustrative traces</strong>. \u201cSticky\u201d follows a stationary AR(1)\nprocess; \u201cSeparated\u201d deliberately offsets chains. We do not report an imitation R-hat.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "DnEU",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "ulZA",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "ecfG",
+      "code_hash": "532182e0782e694a90475cd6ab315030",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"7-sandbox-take-the-same-workflow-to-real-observations\">7 \u00b7 Sandbox: take the same workflow to real observations</h2>\n<span class=\"paragraph\">Now use R's classic <strong>cars</strong> dataset: 50 measurements of speed (mph) and stopping\ndistance (feet), recorded in the 1920s. These are historical observations, not modern\nbraking guidance. The values are embedded below so this experiment works offline.</span>\n<span class=\"paragraph\"><a href=\"https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/cars.html\" rel=\"noopener noreferrer\" target=\"_blank\">Dataset documentation</a>\n\u00b7 <a href=\"https://vincentarelbundock.github.io/Rdatasets/csv/datasets/cars.csv\" rel=\"noopener noreferrer\" target=\"_blank\">CSV mirror</a>\n\u00b7 Source: Ezekiel (1930), <em>Methods of Correlation Analysis</em>.</span>\n<span class=\"paragraph\">We model <marimo-tex class=\"arithmatex\">||(\\mathrm{distance}=\\alpha+\\beta(\\mathrm{speed}-15)+\\epsilon||)</marimo-tex>.\nNow <strong>\u03b2 is feet per additional mph</strong>, and \u03b1 is mean stopping distance at 15 mph.\nWe use <marimo-tex class=\"arithmatex\">||(\\alpha\\sim\\mathcal N(40,40^2)||)</marimo-tex> and your slope prior below; \u03c3 is again assumed known.</span>\n<span class=\"paragraph\"><strong>Challenges:</strong></span>\n<ol>\n<li>Make a negative prior conflict with the upward data trend. How strong must it be to matter?</li>\n<li>Compare 10 with 50 observations, keeping the prior and \u03c3 fixed.</li>\n<li>Predict at 25 mph, then at 35 mph. A model's tidy extrapolation is not new evidence.</li>\n<li>Inspect the residual plot. Would constant noise and a straight line deserve closer checking?</li>\n</ol>\n<span class=\"paragraph\">The subset order is fixed and randomized, so increasing n retains earlier observations.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Pvdt",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "ZBYS",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "aLJB",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "nHfw",
+      "code_hash": "e825c8e0bb33950504c3437c8bd5b444",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"8-check-your-intuition\">8 \u00b7 Check your intuition</h2>\n<span class=\"paragraph\">Make your predictions, then reveal feedback. The numerical question is tied to your\ncurrent Avengers experiment: <strong>what is the posterior probability that its slope is negative?</strong>\nTry reasoning from the slope-density plot before looking back at its readout.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "xXTn",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "AjVT",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "pHFh",
+      "code_hash": "7dcc957284984e45099dc767fb5f417b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"your-new-mental-model\">Your new mental model</h2>\n<table>\n<thead>\n<tr>\n<th>Familiar idea</th>\n<th>Bayesian addition</th>\n<th>Remember</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Regression line</td>\n<td>Distribution over possible lines</td>\n<td>Same \u03b1, \u03b2, predictors, and response</td>\n</tr>\n<tr>\n<td>Coefficient estimate</td>\n<td>Posterior mean, interval, and directional probability</td>\n<td>Interpret conditional on prior, likelihood, and observed data</td>\n</tr>\n<tr>\n<td>Modeling assumptions</td>\n<td>Explicit priors as well as a likelihood</td>\n<td>Strong assumptions can make a wrong answer precise</td>\n</tr>\n<tr>\n<td>Prediction</td>\n<td>Posterior predictive distribution</td>\n<td>Include parameter uncertainty <strong>and</strong> residual variation</td>\n</tr>\n<tr>\n<td>Residual checks</td>\n<td>Posterior predictive checks</td>\n<td>Good computation does not guarantee a good model</td>\n</tr>\n<tr>\n<td>More complicated models</td>\n<td>Different likelihoods, links, or group effects</td>\n<td>Keep the estimate \u2192 visualize \u2192 compare workflow</td>\n</tr>\n</tbody>\n</table>\n<h3 id=\"connecting-this-back-to-the-videos-r-syntax\">Connecting this back to the video's R syntax</h3>\n<div class=\"language-r codehilite\"><pre><span></span><code><span class=\"c1\"># Schematic examples; use your own avengers data frame.</span>\n<span class=\"n\">classical</span><span class=\"w\"> </span><span class=\"o\">&lt;-</span><span class=\"w\"> </span><span class=\"nf\">lm</span><span class=\"p\">(</span><span class=\"n\">PTSD</span><span class=\"w\"> </span><span class=\"o\">~</span><span class=\"w\"> </span><span class=\"n\">agility</span><span class=\"p\">,</span><span class=\"w\"> </span><span class=\"n\">data</span><span class=\"w\"> </span><span class=\"o\">=</span><span class=\"w\"> </span><span class=\"n\">avengers</span><span class=\"p\">)</span>\n<span class=\"n\">bayesian</span><span class=\"w\"> </span><span class=\"o\">&lt;-</span><span class=\"w\"> </span><span class=\"n\">brms</span><span class=\"o\">::</span><span class=\"nf\">brm</span><span class=\"p\">(</span>\n<span class=\"w\">  </span><span class=\"n\">PTSD</span><span class=\"w\"> </span><span class=\"o\">~</span><span class=\"w\"> </span><span class=\"n\">agility</span><span class=\"p\">,</span><span class=\"w\"> </span><span class=\"n\">data</span><span class=\"w\"> </span><span class=\"o\">=</span><span class=\"w\"> </span><span class=\"n\">avengers</span><span class=\"p\">,</span>\n<span class=\"w\">  </span><span class=\"n\">prior</span><span class=\"w\"> </span><span class=\"o\">=</span><span class=\"w\"> </span><span class=\"n\">brms</span><span class=\"o\">::</span><span class=\"nf\">prior</span><span class=\"p\">(</span><span class=\"nf\">normal</span><span class=\"p\">(</span><span class=\"m\">0</span><span class=\"p\">,</span><span class=\"w\"> </span><span class=\"m\">1</span><span class=\"p\">),</span><span class=\"w\"> </span><span class=\"n\">class</span><span class=\"w\"> </span><span class=\"o\">=</span><span class=\"w\"> </span><span class=\"s\">\"b\"</span><span class=\"p\">,</span><span class=\"w\"> </span><span class=\"n\">coef</span><span class=\"w\"> </span><span class=\"o\">=</span><span class=\"w\"> </span><span class=\"s\">\"agility\"</span><span class=\"p\">)</span>\n<span class=\"p\">)</span>\n</code></pre></div>\n<span class=\"paragraph\">The R slope above is <strong>per one agility point</strong>. Our teaching slope is per <strong>ten</strong>:\ndivide our slope prior mean and SD by 10 when translating to that raw predictor.\nThe example R prior is illustrative, not a recommendation. <code>brm()</code> also estimates\nresidual \u03c3 and has other priors; it is <strong>not the identical model</strong> used here.</span>\n<span class=\"paragraph\">The video describes consistent <code>flexplot</code> functions such as <code>estimates</code>, <code>visualize</code>,\n<code>compare.fits</code>, and <code>model.comparison</code>, and says its Bayesian integration was not\npublished at recording time. We follow that workflow without assuming those integrations\nare available in your installed R packages.</span>\n<h3 id=\"where-to-go-next\">Where to go next</h3>\n<ol>\n<li>Estimate \u03c3 rather than treating it as known, using a general Bayesian modeling package.</li>\n<li>Check prior predictive simulations before fitting real data.</li>\n<li>Compare predictive performance using held-out data or suitable cross-validation;\n   visual similarity alone is not model selection. We did <strong>not</strong> compute Bayes factors here.</li>\n<li>Add a predictor, a group-level effect, or a likelihood/link for a binary or count response.</li>\n<li>When using MCMC, inspect convergence, ESS, and sampler warnings before interpreting results.</li>\n</ol>\n<span class=\"paragraph\"><strong>Source map:</strong> <a href=\"https://www.youtube.com/watch?v=ME-8sm7pZbM&amp;t=0s\" rel=\"noopener noreferrer\" target=\"_blank\">0:00 course motivation</a>\n\u00b7 <a href=\"https://www.youtube.com/watch?v=ME-8sm7pZbM&amp;t=164s\" rel=\"noopener noreferrer\" target=\"_blank\">2:44 applied-first teaching</a>\n\u00b7 <a href=\"https://www.youtube.com/watch?v=ME-8sm7pZbM&amp;t=355s\" rel=\"noopener noreferrer\" target=\"_blank\">5:55 build incrementally</a>\n\u00b7 <a href=\"https://www.youtube.com/watch?v=ME-8sm7pZbM&amp;t=503s\" rel=\"noopener noreferrer\" target=\"_blank\">8:23 consistent tools</a>\n\u00b7 <a href=\"https://www.youtube.com/watch?v=ME-8sm7pZbM&amp;t=661s\" rel=\"noopener noreferrer\" target=\"_blank\">11:01 classical vs Bayesian</a>\n\u00b7 <a href=\"https://www.youtube.com/watch?v=ME-8sm7pZbM&amp;t=840s\" rel=\"noopener noreferrer\" target=\"_blank\">14:00 next steps</a>.</span>\n<span class=\"paragraph\"><strong>Provenance:</strong> the teaching philosophy, Avengers terminology, and R-tool discussion\ncome from the video. Numerical data for the Avengers experiments, interactive widgets,\nexact-posterior model, diagnostics demonstrations, and quizzes are companion material;\nthe cars observations come from the separately linked dataset.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    }
+  ]
+}
