@@ -79,6 +79,7 @@ Based on the StatQuest neural networks playlist. The numbers give the order; eac
 - `07_word_embeddings_seq2seq_attention.py` — Word2Vec, encoder-decoder models and attention (numpy and PyTorch)
 - `08_transformers.py` — Positional encoding, self-attention matrix math, decoder-only and BERT-style models, a tiny ChatGPT in PyTorch
 - `09_reinforcement_learning_and_rlhf.py` — Policy gradients with the StatSquatch, and RLHF with a reward model
+- `contrastive_learning_simclr.py` — Contrastive learning & SimCLR: contrastive, triplet and InfoNCE losses, plus a tiny SimCLR in numpy
 
 The notebooks marked PyTorch install the CPU build of `torch` on first launch (a few hundred MB).
 
@@ -92,6 +93,7 @@ The notebooks marked PyTorch install the CPU build of `torch` on first launch (a
 
 - `linear_programming.py` — Intro to Linear Programming: the carpenter's problem
 - `shortest_paths.py` — Google Maps is unreasonably fast: shortest paths
+- `bayesian_optimization.py` — Bayesian optimization: sausage plots, and where to look next
 
 ### `data_wrangling/` — querying and cleaning data
 
