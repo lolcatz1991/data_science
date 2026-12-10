@@ -65,6 +65,7 @@ repo to look through the notebooks without cloning anything.
 - `gliner_encoder_classification.py` — GLiNER encoder classification
 - `three_line_algorithm.py` — AI lost to a 3-line algorithm: PID vs. neural networks
 - `xgboost_explained.py` — XGBoost, built by hand: similarity, gain, pruning, Taylor math, and real churn data
+- `conformal_prediction.py` — Conformal prediction: prediction sets with a coverage guarantee for any model
 
 ### `deep_learning/` — neural networks, in learning order
 
